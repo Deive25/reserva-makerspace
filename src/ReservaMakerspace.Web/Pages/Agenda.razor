@@ -276,7 +276,7 @@ else
 
     private void EscolherDia(DateOnly dia) => _diaAtivo = dia;
 
-    private void PreencherHora(DateTimeOffset inicio) => _formulario?.Preencher(inicio.DateTime);
+    private Task PreencherHora(DateTimeOffset inicio) => _formulario?.PreencherAsync(inicio.DateTime) ?? Task.CompletedTask;
 
     private async Task AoReservarAsync(ReservaResposta reserva)
     {

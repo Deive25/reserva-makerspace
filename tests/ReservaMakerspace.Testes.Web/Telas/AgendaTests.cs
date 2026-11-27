@@ -432,4 +432,83 @@ public class AgendaTests : ContextoDaAgenda
         Assert.Equal(2, Api.Pedidos.Count(p => p.Caminho == "/tipos-de-equipamento"));
         Assert.Single(PedidosDeAgenda());
     }
+
+    [Fact]
+    public void O_title_do_bloco_traz_o_texto_inteiro_com_o_operador_para_a_Equipe()
+    {
+        ReservasDaAgenda.Add(Reserva(Sp(2026, 11, 28, 10), Sp(2026, 11, 28, 11), operador: "Carla Coordenadora"));
+
+        var tela = Abrir(papel: Papel.Equipe);
+
+        Assert.Equal("Ocupada · 10:00–11:00 · Carla Coordenadora", tela.Find(".ev").GetAttribute("title"));
+    }
+
+    [Fact]
+    public void O_title_do_bloco_nao_traz_o_operador_para_o_Usuario()
+    {
+        ReservasDaAgenda.Add(Reserva(Sp(2026, 11, 28, 10), Sp(2026, 11, 28, 11), operador: "Carla Coordenadora"));
+
+        var tela = Abrir(papel: Papel.Usuario);
+
+        var titulo = tela.Find(".ev").GetAttribute("title");
+        Assert.Equal("Ocupada · 10:00–11:00", titulo);
+        Assert.DoesNotContain("Carla", titulo);
+    }
+
+    [Fact]
+    public void O_title_inclui_o_solicitante_e_a_continuacao_e_o_da_manutencao_traz_o_motivo()
+    {
+        ReservasDaAgenda.Add(Reserva(
+            Sp(2026, 11, 28, 22), Sp(2026, 11, 29, 2), FinalidadeDaReserva.DemandaDoParque,
+            operador: "Carla Bolsista", solicitante: "Prof. Dias"));
+        ManutencoesDaAgenda.Add(new(Guid.NewGuid(), Sp(2026, 11, 27, 9), Sp(2026, 11, 27, 10), "Troca do bico"));
+
+        var tela = Abrir(papel: Papel.Equipe);
+
+        Assert.Equal(
+            "Demanda do parque · 22:00–24:00 · Carla Bolsista · para Prof. Dias · continua no dia seguinte",
+            tela.Find(".dia-col[data-dia=\"2026-11-28\"] .ev").GetAttribute("title"));
+        Assert.Equal("Manutenção · 09:00–10:00 · Troca do bico", tela.Find(".ev.manut").GetAttribute("title"));
+    }
+
+    [Fact]
+    public void A_propria_demanda_do_parque_diz_que_e_demanda_e_mantem_a_cor_de_Sua_reserva()
+    {
+        ReservasDaAgenda.Add(Reserva(Sp(2026, 11, 28, 9), Sp(2026, 11, 28, 11), FinalidadeDaReserva.DemandaDoParque, minha: true));
+        ReservasDaAgenda.Add(Reserva(Sp(2026, 11, 28, 13), Sp(2026, 11, 28, 15), minha: true));
+
+        var tela = Abrir(papel: Papel.Equipe);
+
+        var blocos = tela.FindAll(".ev");
+        Assert.Equal("Sua reserva · Demanda do parque", blocos[0].QuerySelector("b")!.TextContent);
+        Assert.Contains("minha", blocos[0].ClassName);
+        Assert.DoesNotContain("parque", blocos[0].ClassName);
+        Assert.Equal("Sua reserva", blocos[1].QuerySelector("b")!.TextContent);
+        Assert.Equal("Sua reserva · Demanda do parque · 09:00–11:00", blocos[0].GetAttribute("title"));
+    }
+
+    [Fact]
+    public void Clicar_numa_hora_vazia_poe_o_foco_no_campo_Inicio()
+    {
+        var tela = Abrir();
+        Assert.Empty(JSInterop.Invocations[FocoDoBlazor]);
+
+        tela.Find("button[aria-label=\"Reservar Sáb 28/11 às 09:00\"]").Click();
+
+        var chamada = Assert.Single(JSInterop.Invocations[FocoDoBlazor]);
+        var elemento = Assert.IsType<Microsoft.AspNetCore.Components.ElementReference>(chamada.Arguments[0]);
+        // O bUnit não escreve o id da referência no HTML: não dá para casá-lo com o #inicio (limitação do teste).
+        Assert.False(string.IsNullOrEmpty(elemento.Id));
+    }
+
+    [Fact]
+    public void Na_maquina_inativa_clicar_numa_hora_nao_tenta_focar_nada()
+    {
+        var tela = Abrir($"?maquina={ScannerInativo}");
+
+        tela.Find("button[aria-label=\"Reservar Sáb 28/11 às 09:00\"]").Click();
+
+        Assert.Empty(JSInterop.Invocations[FocoDoBlazor]);
+        Assert.Empty(tela.FindAll("#inicio"));
+    }
 }

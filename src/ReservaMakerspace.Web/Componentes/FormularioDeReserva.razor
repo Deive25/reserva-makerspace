@@ -18,7 +18,7 @@
 
             <div class="campo">
                 <label for="inicio">Início</label>
-                <InputDate id="inicio" Type="InputDateType.DateTimeLocal" @bind-Value="_modelo.Inicio" />
+                <InputDate @ref="_campoInicio" id="inicio" Type="InputDateType.DateTimeLocal" @bind-Value="_modelo.Inicio" />
                 <ValidationMessage For="() => _modelo.Inicio" />
                 @Erro("inicio")
             </div>
@@ -158,6 +158,7 @@
     private string _motivo = "";
     private string? _erroDoMotivo;
     private Guid _maquinaVista;
+    private InputDate<DateTime?>? _campoInicio;
 
     /// <summary>A máquina da agenda aberta: o pedido sai com o id dela.</summary>
     [Parameter, EditorRequired] public EquipamentoResposta Maquina { get; set; } = default!;
@@ -184,13 +185,22 @@
         }
     }
 
-    /// <summary>O clique numa hora vazia da agenda: aquela hora e mais uma (hora de São Paulo).</summary>
-    public void Preencher(DateTime inicio)
+    /// <summary>
+    /// O clique numa hora vazia da agenda: aquela hora e mais uma (hora de São Paulo). O foco vai para o "Início", o que também
+    /// rola o formulário para a vista (no celular ele fica abaixo das 24 h da grade). <c>FocusAsync</c> já vem no Blazor.
+    /// </summary>
+    public async Task PreencherAsync(DateTime inicio)
     {
         _modelo.Inicio = inicio;
         _modelo.Fim = inicio.AddHours(1);
         _sucesso = null;
         StateHasChanged();
+
+        // Sem formulário (máquina inativa) não há campo para focar.
+        if (_campoInicio?.Element is { } campo)
+        {
+            await campo.FocusAsync();
+        }
     }
 
     private bool MostrarAlerta => _problema is not null && (_problema.Status != HttpStatusCode.BadRequest || _problema.Erros.Count == 0);

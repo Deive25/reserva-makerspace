@@ -10,6 +10,8 @@
     --texto2: #5b625d;
     --linha: #e3dccd;
     --linha-forte: #cfc6b4;
+    /* A borda dos campos: 3,38:1 sobre o fundo dos campos (#f3efe6) e 3,81:1 sobre o painel (#fffdf8), acima dos 3:1 da WCAG 1.4.11. */
+    --campo-borda: #8a8168;
 
     --tapete: #1e4636;
     --tapete-texto: #e9f1ec;
@@ -85,6 +87,11 @@ a {
     outline-offset: 2px;
 }
 
+/* O foco que o Blazor põe no título ao abrir a página (FocusOnNavigate, tabindex="-1") não precisa de moldura: ela é para os controles. */
+[tabindex="-1"]:focus {
+    outline: none;
+}
+
 /* Formulários */
 label {
     display: block;
@@ -103,7 +110,7 @@ textarea {
     font: inherit;
     color: var(--texto);
     background: var(--fundo);
-    border: 1px solid var(--linha-forte);
+    border: 1px solid var(--campo-borda);
     border-radius: var(--raio);
     padding: 0.45rem 0.6rem;
 }

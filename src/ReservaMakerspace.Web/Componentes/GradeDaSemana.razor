@@ -48,7 +48,7 @@
 
                 @foreach (var bloco in _blocos[dia])
                 {
-                    <div class="@bloco.Classe" style="top:@Porcento(bloco.De)%;height:@Porcento(bloco.Ate - bloco.De)%">
+                    <div class="@bloco.Classe" title="@bloco.Dica" style="top:@Porcento(bloco.De)%;height:@Porcento(bloco.Ate - bloco.De)%">
                         <b>@bloco.Titulo</b>
                         <span class="h">@bloco.Horario</span>
                         @foreach (var linha in bloco.Linhas)
@@ -75,7 +75,11 @@
 </div>
 
 @code {
-    private sealed record Bloco(string Classe, string Titulo, string Horario, IReadOnlyList<string> Linhas, double De, double Ate);
+    private sealed record Bloco(string Classe, string Titulo, string Horario, IReadOnlyList<string> Linhas, double De, double Ate)
+    {
+        /// <summary>O texto inteiro do bloco, para a dica ao passar o mouse: num bloco de 1 h o CSS esconde o que não cabe.</summary>
+        public string Dica => string.Join(" · ", [Titulo, Horario, .. Linhas]);
+    }
 
     private DateOnly[] _dias = [];
     private Dictionary<DateOnly, List<Bloco>> _blocos = [];
@@ -154,7 +158,9 @@
 
         if (reserva.Minha)
         {
-            return Montar("ev minha", "Sua reserva", pedaco, linhas);
+            // A cor é a de "Sua reserva"; o título diz também quando é demanda do parque (só a Equipe cria).
+            var titulo = reserva.Finalidade == FinalidadeDaReserva.DemandaDoParque ? "Sua reserva · Demanda do parque" : "Sua reserva";
+            return Montar("ev minha", titulo, pedaco, linhas);
         }
 
         return reserva.Finalidade == FinalidadeDaReserva.DemandaDoParque

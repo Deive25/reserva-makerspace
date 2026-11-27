@@ -17,6 +17,8 @@ namespace ReservaMakerspace.Testes.Web.Apoio;
 /// </summary>
 public abstract class ContextoDaAgenda : ContextoDoWeb
 {
+    protected const string FocoDoBlazor = "Blazor._internal.domWrapper.focus";
+
     public static readonly TimeSpan SaoPaulo = TimeSpan.FromHours(-3);
 
     public static readonly Guid TipoFdm = Guid.Parse("11111111-0000-0000-0000-000000000001");
@@ -30,6 +32,8 @@ public abstract class ContextoDaAgenda : ContextoDoWeb
     protected ContextoDaAgenda()
     {
         Api.Responder = Responder;
+        // O FocusAsync do Blazor chama este método de JavaScript; o bUnit só o registra.
+        JSInterop.SetupVoid(FocoDoBlazor, _ => true);
     }
 
     protected static readonly TipoDeEquipamentoResposta[] Tipos =
