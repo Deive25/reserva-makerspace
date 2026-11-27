@@ -1,6 +1,12 @@
+@using ReservaMakerspace.Web.Sessao
 @inject NavigationManager Navegacao
+@inject ServicoDeSessao Sessao
 
-@* Quem chega numa página protegida sem sessão vai para o login (as páginas usam [Authorize]). *@
+@* Quem chega numa página protegida sem sessão vai para o login (as páginas usam [Authorize]). É o único lugar que
+   redireciona: o aviso "Sua sessão expirou" depende do motivo que o ServicoDeSessao guardou, não de quem navegou primeiro. *@
 @code {
-    protected override void OnInitialized() => Navegacao.NavigateTo("login", replace: true);
+    protected override void OnInitialized() =>
+        Navegacao.NavigateTo(
+            Sessao.Motivo == MotivoDoFimDaSessao.Expirou ? $"login?motivo={ManipuladorDaSessao.MotivoSessaoExpirada}" : "login",
+            replace: true);
 }

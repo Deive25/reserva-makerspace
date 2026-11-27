@@ -1,16 +1,16 @@
 using System.Net;
 using System.Net.Http.Headers;
-using Microsoft.AspNetCore.Components;
 using ReservaMakerspace.Web.Sessao;
 
 namespace ReservaMakerspace.Web.Comunicacao;
 
 /// <summary>
-/// Põe o <c>Authorization: Bearer</c> em toda chamada autenticada e trata o 401: limpa a sessão e leva ao login com a
-/// mensagem "Sua sessão expirou." (plano do 1.8, decisão 5). O <c>POST /auth/login</c> não é uma chamada autenticada:
+/// Põe o <c>Authorization: Bearer</c> em toda chamada autenticada e trata o 401: marca a sessão como expirada e a limpa. Quem leva ao
+/// login (com o aviso "Sua sessão expirou.") é o <c>RedirecionarParaLogin</c>, que reage à sessão: um redirecionamento só
+/// (plano do 1.8, decisão 5). O <c>POST /auth/login</c> não é uma chamada autenticada:
 /// não leva o token e o 401 dele é só "senha errada".
 /// </summary>
-public sealed class ManipuladorDaSessao(ServicoDeSessao sessao, NavigationManager navegacao) : DelegatingHandler
+public sealed class ManipuladorDaSessao(ServicoDeSessao sessao) : DelegatingHandler
 {
     public const string RotaDoLogin = "auth/login";
 
@@ -20,14 +20,12 @@ public sealed class ManipuladorDaSessao(ServicoDeSessao sessao, NavigationManage
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage pedido, CancellationToken cancelamento)
     {
         var autenticada = !EhLogin(pedido);
-        var comSessao = false;
         if (autenticada)
         {
             var atual = await sessao.ObterAsync();
             if (atual is not null)
             {
                 pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", atual.Token);
-                comSessao = true;
             }
         }
 
@@ -35,8 +33,7 @@ public sealed class ManipuladorDaSessao(ServicoDeSessao sessao, NavigationManage
 
         if (autenticada && resposta.StatusCode == HttpStatusCode.Unauthorized)
         {
-            await sessao.SairAsync();
-            navegacao.NavigateTo(comSessao ? $"login?motivo={MotivoSessaoExpirada}" : "login");
+            await sessao.ExpirarAsync();
         }
 
         return resposta;

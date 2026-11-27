@@ -63,7 +63,7 @@ public class ManipuladorDaSessaoTests : ContextoDoWeb
     }
 
     [Fact]
-    public async Task O_401_de_uma_chamada_autenticada_limpa_a_sessao_e_navega_para_o_login_com_o_motivo()
+    public async Task O_401_de_uma_chamada_autenticada_limpa_a_sessao_e_marca_o_motivo_expirou()
     {
         ComSessao();
         Api.Responder = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
@@ -72,7 +72,8 @@ public class ManipuladorDaSessaoTests : ContextoDoWeb
 
         Assert.Equal(HttpStatusCode.Unauthorized, resposta.StatusCode);
         Assert.Empty(Armazenamento.Valores);
-        Assert.Equal("/login?motivo=sessao-expirada", Caminho);
+        // Quem leva ao login é o RedirecionarParaLogin (testado com o app inteiro), não o manipulador.
+        Assert.Equal(MotivoDoFimDaSessao.Expirou, Services.GetRequiredService<ServicoDeSessao>().Motivo);
     }
 
     [Fact]

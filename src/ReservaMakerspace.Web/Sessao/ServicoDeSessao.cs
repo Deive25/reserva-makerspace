@@ -7,7 +7,8 @@ namespace ReservaMakerspace.Web.Sessao;
 /// <summary>
 /// A sessão de quem entrou: a <see cref="RespostaDeLogin"/> inteira (token, <c>expiraEm</c> e o usuário com o papel),
 /// guardada no armazenamento da aba. Acaba em três casos: "Sair", <c>expiraEm</c> vencido ao ler (pelo
-/// <see cref="TimeProvider"/>) e um 401 da API (plano do 1.8, decisão 5).
+/// <see cref="TimeProvider"/>) e um 401 da API (plano do 1.8, decisão 5). Quem leva ao login é o
+/// <c>RedirecionarParaLogin</c>, que lê o <see cref="Motivo"/> daqui.
 /// </summary>
 public sealed class ServicoDeSessao(IArmazenamentoDaSessao armazenamento, TimeProvider relogio)
 {
@@ -15,6 +16,9 @@ public sealed class ServicoDeSessao(IArmazenamentoDaSessao armazenamento, TimePr
 
     private RespostaDeLogin? _atual;
     private bool _carregada;
+
+    /// <summary>Por que a última sessão acabou (<c>null</c> enquanto nunca houve sessão ou há uma aberta). Fonte única do aviso do login.</summary>
+    public MotivoDoFimDaSessao? Motivo { get; private set; }
 
     /// <summary>Avisa que alguém entrou ou saiu (o provedor de autenticação reage).</summary>
     public event Action? Mudou;
@@ -30,8 +34,7 @@ public sealed class ServicoDeSessao(IArmazenamentoDaSessao armazenamento, TimePr
 
         if (_atual is not null && _atual.ExpiraEm <= relogio.GetUtcNow())
         {
-            _atual = null;
-            await armazenamento.RemoverAsync(Chave);
+            await EncerrarAsync(MotivoDoFimDaSessao.Expirou);
         }
 
         return _atual;
@@ -41,15 +44,25 @@ public sealed class ServicoDeSessao(IArmazenamentoDaSessao armazenamento, TimePr
     {
         _atual = resposta;
         _carregada = true;
+        Motivo = null;
         await armazenamento.GravarAsync(Chave, JsonSerializer.Serialize(resposta, OpcoesDeJson.Padrao));
         Mudou?.Invoke();
     }
 
-    /// <summary>"Sair" e o 401 da API: limpa a sessão e avisa.</summary>
-    public async Task SairAsync()
+    /// <summary>"Sair": limpa a sessão e avisa. O login abre sem aviso.</summary>
+    public Task SairAsync() => EncerrarAsync(MotivoDoFimDaSessao.Saiu);
+
+    /// <summary>
+    /// O 401 da API. Só vale se ainda há sessão: depois de "Sair" (ou de um vencimento já tratado), um 401 atrasado de outro
+    /// pedido não troca o motivo nem avisa de novo.
+    /// </summary>
+    public Task ExpirarAsync() => _atual is null ? Task.CompletedTask : EncerrarAsync(MotivoDoFimDaSessao.Expirou);
+
+    private async Task EncerrarAsync(MotivoDoFimDaSessao motivo)
     {
         _atual = null;
         _carregada = true;
+        Motivo = motivo;
         await armazenamento.RemoverAsync(Chave);
         Mudou?.Invoke();
     }

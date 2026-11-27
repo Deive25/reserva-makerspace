@@ -70,7 +70,7 @@ public class ProtecaoDasPaginasTests : ContextoDoWeb
 
         var app = Abrir("/agenda");
 
-        app.WaitForAssertion(() => Assert.Equal("/login", Caminho));
+        app.WaitForAssertion(() => Assert.Equal("/login?motivo=sessao-expirada", Caminho));
         Assert.Empty(Armazenamento.Valores);
     }
 
@@ -81,7 +81,7 @@ public class ProtecaoDasPaginasTests : ContextoDoWeb
 
         var app = Abrir("/minhas-reservas");
 
-        app.WaitForAssertion(() => Assert.Equal("/login", Caminho));
+        app.WaitForAssertion(() => Assert.Equal("/login?motivo=sessao-expirada", Caminho));
         Assert.Empty(Armazenamento.Valores);
     }
 
@@ -104,7 +104,7 @@ public class ProtecaoDasPaginasTests : ContextoDoWeb
 
         var app = Abrir("/agenda");
 
-        app.WaitForAssertion(() => Assert.Equal("/login", Caminho));
+        app.WaitForAssertion(() => Assert.Equal("/login?motivo=sessao-expirada", Caminho));
     }
 
     [Fact]

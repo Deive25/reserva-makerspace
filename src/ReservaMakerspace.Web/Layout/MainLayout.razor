@@ -1,6 +1,5 @@
 @inherits LayoutComponentBase
 @inject ServicoDeSessao Sessao
-@inject NavigationManager Navegacao
 
 <div class="pagina">
     <header class="topo">
@@ -24,9 +23,6 @@
 </div>
 
 @code {
-    private async Task SairAsync()
-    {
-        await Sessao.SairAsync();
-        Navegacao.NavigateTo("login");
-    }
+    // Sem NavigateTo: sem sessão, o RedirecionarParaLogin leva ao login (sem aviso, porque a pessoa saiu).
+    private Task SairAsync() => Sessao.SairAsync();
 }
