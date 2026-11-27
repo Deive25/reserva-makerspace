@@ -1,0 +1,6 @@
+@inject NavigationManager Navegacao
+
+@* Quem chega numa página protegida sem sessão vai para o login (as páginas usam [Authorize]). *@
+@code {
+    protected override void OnInitialized() => Navegacao.NavigateTo("login", replace: true);
+}

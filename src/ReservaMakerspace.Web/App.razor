@@ -1,6 +1,13 @@
 <Router AppAssembly="typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="rota">
-        <RouteView RouteData="rota" DefaultLayout="typeof(MainLayout)" />
+        <AuthorizeRouteView RouteData="rota" DefaultLayout="typeof(MainLayout)">
+            <Authorizing>
+                <p class="carregando" role="status">Carregando…</p>
+            </Authorizing>
+            <NotAuthorized>
+                <RedirecionarParaLogin />
+            </NotAuthorized>
+        </AuthorizeRouteView>
         <FocusOnNavigate RouteData="rota" Selector="h1" />
     </Found>
 </Router>
