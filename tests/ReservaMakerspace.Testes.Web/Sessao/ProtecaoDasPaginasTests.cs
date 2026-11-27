@@ -122,9 +122,10 @@ public class ProtecaoDasPaginasTests : ContextoDoWeb
     public async Task Um_401_no_meio_da_tela_leva_ao_login_com_o_aviso_e_limpa_a_sessao()
     {
         ComSessao();
-        Api.Responder = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
         var app = Abrir("/agenda");
         app.WaitForAssertion(() => Assert.Equal("Agenda", app.Find("h1").TextContent));
+        // A API passa a recusar o token só depois de a tela abrir (a agenda de verdade já faz pedidos ao abrir).
+        Api.Responder = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
 
         // Qualquer chamada autenticada que a tela faça e a API recuse.
         var http = Services.GetRequiredService<HttpClient>();

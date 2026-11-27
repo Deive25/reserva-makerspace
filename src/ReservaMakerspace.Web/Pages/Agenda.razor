@@ -1,7 +1,286 @@
 @page "/agenda"
 @attribute [Authorize]
+@using System.Globalization
+@using System.Text.Json
+@inject HttpClient Http
+@inject Horarios Horas
+@inject NavigationManager Navegacao
+@inject AuthenticationStateProvider Autenticacao
 
 <PageTitle>Agenda · Reserva Makerspace</PageTitle>
 
 <h1>Agenda</h1>
-@* A agenda semanal entra na tarefa 4 do incremento 1.8. *@
+
+@if (_erroDoCatalogo is not null)
+{
+    <p class="alerta alerta-erro" role="alert">@_erroDoCatalogo</p>
+}
+else if (!_catalogoCarregado)
+{
+    <p class="carregando" role="status">Carregando…</p>
+}
+else if (_maquina is null)
+{
+    <p class="alerta-aviso">Ainda não há máquinas cadastradas.</p>
+}
+else
+{
+    <div class="barra">
+        <div class="escolha">
+            <label for="tipo">Tipo</label>
+            <select id="tipo" @onchange="AoMudarTipo">
+                @foreach (var tipo in TiposComMaquina())
+                {
+                    <option value="@tipo.Id" selected="@(tipo.Id == _maquina.TipoId)">@tipo.Nome</option>
+                }
+            </select>
+        </div>
+        <div class="escolha">
+            <label for="maquina">Máquina</label>
+            <select id="maquina" @onchange="AoMudarMaquina">
+                @foreach (var maquina in _maquinas.Where(m => m.TipoId == _maquina.TipoId))
+                {
+                    <option value="@maquina.Id" selected="@(maquina.Id == _maquina.Id)">@maquina.Nome@(maquina.Ativo ? "" : " (inativa)")</option>
+                }
+            </select>
+        </div>
+        <div class="navegar" role="group" aria-label="Semana">
+            <button type="button" class="seta" aria-label="Semana anterior" @onclick="() => IrParaSemana(_segunda.AddDays(-7))">‹</button>
+            <span class="semana-texto" aria-live="polite">@FormatadorEmPortugues.Semana(_segunda)</span>
+            <button type="button" class="seta" aria-label="Próxima semana" @onclick="() => IrParaSemana(_segunda.AddDays(7))">›</button>
+            <button type="button" class="hoje-bt" @onclick="() => IrParaSemana(Horarios.SegundaDa(Horas.Hoje))">Hoje</button>
+        </div>
+    </div>
+
+    <p class="nota">Horários de São Paulo</p>
+
+    @if (_erroDaAgenda is not null)
+    {
+        <p class="alerta alerta-erro" role="alert">@_erroDaAgenda</p>
+    }
+
+    <div class="agenda-e-formulario">
+        <div class="agenda-area" aria-busy="@(_carregando ? "true" : "false")">
+            @if (_agenda is not null)
+            {
+                <GradeDaSemana Segunda="_segunda" Agenda="_agenda" EhEquipe="_ehEquipe" Agora="Horas.Agora"
+                               DiaAtivo="_diaAtivo" AoEscolherDia="EscolherDia" AoEscolherHora="PreencherHora" />
+            }
+            else if (_erroDaAgenda is null)
+            {
+                <p class="carregando" role="status">Carregando a agenda…</p>
+            }
+        </div>
+
+        <FormularioDeReserva @ref="_formulario" Maquina="_maquina" EhEquipe="_ehEquipe"
+                             AoReservar="AoReservarAsync" AoFicarDesatualizada="RecarregarAgendaAsync" />
+    </div>
+}
+
+@code {
+    private List<TipoDeEquipamentoResposta> _tipos = [];
+    private List<EquipamentoResposta> _maquinas = [];
+    private bool _catalogoCarregado;
+    private bool _catalogoTentado;
+    private (Guid? Maquina, DateOnly Segunda)? _pedida;
+    private string? _erroDoCatalogo;
+
+    private EquipamentoResposta? _maquina;
+    private DateOnly _segunda;
+    private DateOnly _diaAtivo;
+    private AgendaResposta? _agenda;
+    private string? _erroDaAgenda;
+    private bool _carregando;
+    private bool _ehEquipe;
+    private int _versao;
+    private FormularioDeReserva? _formulario;
+
+    /// <summary>A máquina da URL (<c>/agenda?maquina=...</c>). Sem ela, abre a primeira ativa.</summary>
+    [SupplyParameterFromQuery(Name = "maquina")]
+    public Guid? MaquinaNaUrl { get; set; }
+
+    /// <summary>Qualquer dia da semana, como <c>AAAA-MM-DD</c>. Sem ele, a semana de hoje.</summary>
+    [SupplyParameterFromQuery(Name = "semana")]
+    public string? SemanaNaUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await Autenticacao.GetAuthenticationStateAsync();
+        _ehEquipe = estado.User.IsInRole(nameof(Papel.Equipe)) || estado.User.IsInRole(nameof(Papel.Coordenacao));
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Um 401 leva ao login no meio de um pedido e refaz os parâmetros: sem esta trava, a página pediria tudo de novo em laço.
+        if (!_catalogoTentado)
+        {
+            _catalogoTentado = true;
+            await CarregarCatalogoAsync();
+        }
+
+        if (!_catalogoCarregado)
+        {
+            return;
+        }
+
+        var maquina = _maquinas.FirstOrDefault(m => m.Id == MaquinaNaUrl)
+            ?? _maquinas.FirstOrDefault(m => m.Ativo)
+            ?? _maquinas.FirstOrDefault();
+        var segunda = LerSemana(SemanaNaUrl) ?? Horarios.SegundaDa(Horas.Hoje);
+        if (_pedida == (maquina?.Id, segunda))
+        {
+            return;
+        }
+
+        _pedida = (maquina?.Id, segunda);
+
+        var semanaMudou = segunda != _segunda;
+        _maquina = maquina;
+        _segunda = segunda;
+        if (semanaMudou || _diaAtivo < _segunda || _diaAtivo > _segunda.AddDays(6))
+        {
+            // No celular: hoje, se está na semana; senão a segunda.
+            var hoje = Horas.Hoje;
+            _diaAtivo = hoje >= _segunda && hoje <= _segunda.AddDays(6) ? hoje : _segunda;
+        }
+
+        if (_maquina is not null)
+        {
+            await CarregarAgendaAsync();
+        }
+    }
+
+    private async Task CarregarCatalogoAsync()
+    {
+        try
+        {
+            var tipos = Http.GetAsync("tipos-de-equipamento");
+            var maquinas = Http.GetAsync("equipamentos");
+            using var respostaDosTipos = await tipos;
+            using var respostaDasMaquinas = await maquinas;
+            if (!respostaDosTipos.IsSuccessStatusCode || !respostaDasMaquinas.IsSuccessStatusCode)
+            {
+                _erroDoCatalogo = "Não foi possível carregar as máquinas.";
+                return;
+            }
+
+            _tipos = await respostaDosTipos.Content.ReadFromJsonAsync<List<TipoDeEquipamentoResposta>>(OpcoesDeJson.Padrao) ?? [];
+            _maquinas = await respostaDasMaquinas.Content.ReadFromJsonAsync<List<EquipamentoResposta>>(OpcoesDeJson.Padrao) ?? [];
+            _catalogoCarregado = true;
+        }
+        catch (HttpRequestException)
+        {
+            _erroDoCatalogo = ProblemaDaApi.SemConexao;
+        }
+        catch (JsonException)
+        {
+            _erroDoCatalogo = "Não foi possível carregar as máquinas.";
+        }
+    }
+
+    private async Task CarregarAgendaAsync()
+    {
+        var versao = ++_versao;
+        var maquina = _maquina!;
+        var janela = Horarios.Janela(_segunda);
+        var rota = $"equipamentos/{maquina.Id}/agenda?de={Codificar(janela.De)}&ate={Codificar(janela.Ate)}";
+
+        _carregando = true;
+        _erroDaAgenda = null;
+        try
+        {
+            using var resposta = await Http.GetAsync(rota);
+            if (versao != _versao)
+            {
+                return; // Uma escolha mais nova (outra semana ou máquina) já saiu: esta resposta é velha.
+            }
+
+            if (!resposta.IsSuccessStatusCode)
+            {
+                _agenda = null;
+                _erroDaAgenda = (await ProblemaDaApi.LerAsync(resposta)).Mensagem;
+                return;
+            }
+
+            _agenda = await resposta.Content.ReadFromJsonAsync<AgendaResposta>(OpcoesDeJson.Padrao);
+        }
+        catch (Exception erro) when (erro is HttpRequestException or JsonException)
+        {
+            if (versao == _versao)
+            {
+                _agenda = null;
+                _erroDaAgenda = erro is HttpRequestException ? ProblemaDaApi.SemConexao : "Não foi possível ler a agenda.";
+            }
+        }
+        finally
+        {
+            if (versao == _versao)
+            {
+                _carregando = false;
+            }
+        }
+    }
+
+    private static string Codificar(DateTimeOffset utc) =>
+        Uri.EscapeDataString(utc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+
+    private static DateOnly? LerSemana(string? texto) =>
+        DateOnly.TryParseExact(texto, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dia)
+            ? Horarios.SegundaDa(dia)
+            : null;
+
+    private IEnumerable<TipoDeEquipamentoResposta> TiposComMaquina() =>
+        _tipos.Where(t => _maquinas.Any(m => m.TipoId == t.Id));
+
+    private string Endereco(Guid maquinaId, DateOnly segunda) =>
+        $"agenda?maquina={maquinaId}&semana={segunda.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+
+    private void IrParaSemana(DateOnly segunda) => Navegacao.NavigateTo(Endereco(_maquina!.Id, segunda));
+
+    private void AoMudarMaquina(ChangeEventArgs evento)
+    {
+        if (Guid.TryParse(evento.Value?.ToString(), out var id))
+        {
+            Navegacao.NavigateTo(Endereco(id, _segunda));
+        }
+    }
+
+    private void AoMudarTipo(ChangeEventArgs evento)
+    {
+        if (!Guid.TryParse(evento.Value?.ToString(), out var tipoId))
+        {
+            return;
+        }
+
+        var doTipo = _maquinas.Where(m => m.TipoId == tipoId).ToList();
+        var escolhida = doTipo.FirstOrDefault(m => m.Ativo) ?? doTipo.FirstOrDefault();
+        if (escolhida is not null)
+        {
+            Navegacao.NavigateTo(Endereco(escolhida.Id, _segunda));
+        }
+    }
+
+    private void EscolherDia(DateOnly dia) => _diaAtivo = dia;
+
+    private void PreencherHora(DateTimeOffset inicio) => _formulario?.Preencher(inicio.DateTime);
+
+    private async Task AoReservarAsync(ReservaResposta reserva)
+    {
+        if (reserva.EquipamentoId != _maquina!.Id)
+        {
+            // Reservou na máquina livre sugerida: abre a agenda dela, na semana da reserva.
+            Navegacao.NavigateTo(Endereco(reserva.EquipamentoId, Horarios.SegundaDa(Horarios.DiaDe(reserva.Inicio))));
+            return;
+        }
+
+        await RecarregarAgendaAsync();
+    }
+
+    private async Task RecarregarAgendaAsync()
+    {
+        if (_maquina is not null)
+        {
+            await CarregarAgendaAsync();
+        }
+    }
+}

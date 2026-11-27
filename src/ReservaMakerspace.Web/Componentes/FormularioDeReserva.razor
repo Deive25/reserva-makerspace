@@ -1,0 +1,328 @@
+@using System.ComponentModel.DataAnnotations
+@using System.Net
+@inject HttpClient Http
+
+<section class="painel-reserva" aria-labelledby="titulo-reserva">
+    <h2 id="titulo-reserva">Nova reserva</h2>
+
+    @if (!Maquina.Ativo)
+    {
+        <p class="alerta-aviso" role="status">A @Maquina.Nome está inativa e não aceita reservas novas.</p>
+    }
+    else
+    {
+        <EditForm Model="_modelo" OnValidSubmit="EnviarFormularioAsync" novalidate>
+            <DataAnnotationsValidator />
+
+            <p class="maquina-escolhida">@Maquina.Nome</p>
+
+            <div class="campo">
+                <label for="inicio">Início</label>
+                <InputDate id="inicio" Type="InputDateType.DateTimeLocal" @bind-Value="_modelo.Inicio" />
+                <ValidationMessage For="() => _modelo.Inicio" />
+                @Erro("inicio")
+            </div>
+            <div class="campo">
+                <label for="fim">Fim</label>
+                <InputDate id="fim" Type="InputDateType.DateTimeLocal" @bind-Value="_modelo.Fim" />
+                <ValidationMessage For="() => _modelo.Fim" />
+                @Erro("fim")
+            </div>
+
+            @if (EhEquipe)
+            {
+                <div class="campo">
+                    <label for="finalidade">Finalidade</label>
+                    <InputSelect id="finalidade" @bind-Value="_modelo.Finalidade">
+                        <option value="@FinalidadeDaReserva.ProjetoPessoal">Projeto pessoal</option>
+                        <option value="@FinalidadeDaReserva.DemandaDoParque">Demanda do parque</option>
+                    </InputSelect>
+                    @Erro("finalidade")
+                </div>
+
+                @if (_modelo.Finalidade == FinalidadeDaReserva.DemandaDoParque)
+                {
+                    <div class="campo">
+                        <label for="solicitante">Solicitante</label>
+                        <InputText id="solicitante" @bind-Value="_modelo.Solicitante" />
+                        <ValidationMessage For="() => _modelo.Solicitante" />
+                        @Erro("solicitante")
+                    </div>
+                }
+            }
+
+            <div class="campo">
+                <label for="descricao">Descrição (opcional)</label>
+                <InputTextArea id="descricao" @bind-Value="_modelo.Descricao" rows="2" />
+                <ValidationMessage For="() => _modelo.Descricao" />
+                @Erro("descricao")
+            </div>
+
+            @foreach (var erro in ErrosSemCampo())
+            {
+                <p class="validation-message" role="alert">@erro</p>
+            }
+
+            <button type="submit" class="botao" disabled="@_enviando">@(_enviando ? "Reservando…" : "Reservar")</button>
+        </EditForm>
+    }
+
+    @if (_sucesso is not null)
+    {
+        <p class="alerta-sucesso" role="status">@_sucesso</p>
+    }
+
+    @if (_semConexao)
+    {
+        <p class="alerta alerta-erro" role="alert">@ProblemaDaApi.SemConexao</p>
+    }
+
+    @if (_problema is not null && MostrarAlerta)
+    {
+        <div class="alerta" role="alert">
+            @if (_problema.Status == HttpStatusCode.Conflict)
+            {
+                <b>Horário indisponível</b>
+            }
+
+            @foreach (var manutencao in _problema.Manutencoes ?? [])
+            {
+                <p>@FraseDaManutencao(manutencao)</p>
+            }
+
+            @if (MostrarDetalhe)
+            {
+                <p>@_problema.Mensagem</p>
+            }
+
+            @if (PedeMotivo)
+            {
+                <p>Reservas pessoais em conflito:</p>
+                <ul class="conflitos">
+                    @foreach (var conflito in _problema.Conflitos!)
+                    {
+                        <li>@FormatadorEmPortugues.Periodo(Horarios.ParaSaoPaulo(conflito.Inicio), Horarios.ParaSaoPaulo(conflito.Fim))@(string.IsNullOrWhiteSpace(conflito.OperadorNome) ? "" : " · " + conflito.OperadorNome)</li>
+                    }
+                </ul>
+                <div class="campo">
+                    <label for="motivo">Motivo da desmarcação</label>
+                    <input id="motivo" type="text" value="@_motivo" @oninput="AoDigitarMotivo" @onchange="AoDigitarMotivo" />
+                    @if (_erroDoMotivo is not null)
+                    {
+                        <p class="validation-message">@_erroDoMotivo</p>
+                    }
+                </div>
+                <button type="button" class="botao" disabled="@_enviando" @onclick="DesmarcarEReservarAsync">Desmarcar e reservar</button>
+            }
+
+            @if (_problema.MaquinasLivres is { Count: > 0 } livres)
+            {
+                <p>Livre no mesmo horário:</p>
+                @foreach (var livre in livres)
+                {
+                    <button type="button" class="botao botao-secundario" disabled="@_enviando" @onclick="() => ReservarNaAsync(livre)">Reservar na @livre.Nome</button>
+                }
+            }
+        </div>
+    }
+</section>
+
+@code {
+    public sealed class ModeloDaReserva
+    {
+        // As mensagens são as mesmas do PedidoDeReserva dos Contratos: o navegador e a API dizem a mesma coisa.
+        [Required(ErrorMessage = "Informe o início.")]
+        public DateTime? Inicio { get; set; }
+
+        [Required(ErrorMessage = "Informe o fim.")]
+        public DateTime? Fim { get; set; }
+
+        public FinalidadeDaReserva Finalidade { get; set; } = FinalidadeDaReserva.ProjetoPessoal;
+
+        [StringLength(100, ErrorMessage = "O solicitante pode ter até 100 caracteres.")]
+        public string? Solicitante { get; set; }
+
+        [StringLength(500, ErrorMessage = "A descrição pode ter até 500 caracteres.")]
+        public string? Descricao { get; set; }
+    }
+
+    private static readonly string[] CamposDoFormulario = ["inicio", "fim", "finalidade", "solicitante", "descricao"];
+
+    private ModeloDaReserva _modelo = new();
+    private PedidoDeReserva? _ultimoPedido;
+    private string _nomeDoAlvo = "";
+    private ProblemaDaApi? _problema;
+    private string? _sucesso;
+    private bool _semConexao;
+    private bool _enviando;
+    private string _motivo = "";
+    private string? _erroDoMotivo;
+    private Guid _maquinaVista;
+
+    /// <summary>A máquina da agenda aberta: o pedido sai com o id dela.</summary>
+    [Parameter, EditorRequired] public EquipamentoResposta Maquina { get; set; } = default!;
+
+    /// <summary>A Equipe e a Coordenação escolhem a finalidade; o Usuário reserva sempre projeto pessoal.</summary>
+    [Parameter] public bool EhEquipe { get; set; }
+
+    /// <summary>A reserva foi criada (nesta máquina ou numa máquina livre sugerida).</summary>
+    [Parameter] public EventCallback<ReservaResposta> AoReservar { get; set; }
+
+    /// <summary>O 409 da restrição do banco: a agenda na tela estava velha e precisa ser lida de novo.</summary>
+    [Parameter] public EventCallback AoFicarDesatualizada { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Maquina.Id != _maquinaVista)
+        {
+            // Os avisos de conflito são de um pedido para a máquina anterior; a mensagem de sucesso fica.
+            _maquinaVista = Maquina.Id;
+            _problema = null;
+            _semConexao = false;
+            _motivo = "";
+            _erroDoMotivo = null;
+        }
+    }
+
+    /// <summary>O clique numa hora vazia da agenda: aquela hora e mais uma (hora de São Paulo).</summary>
+    public void Preencher(DateTime inicio)
+    {
+        _modelo.Inicio = inicio;
+        _modelo.Fim = inicio.AddHours(1);
+        _sucesso = null;
+        StateHasChanged();
+    }
+
+    private bool MostrarAlerta => _problema is not null && (_problema.Status != HttpStatusCode.BadRequest || _problema.Erros.Count == 0);
+
+    private bool MostrarDetalhe =>
+        _problema is not null
+        && (_problema.Manutencoes is not { Count: > 0 } || _problema.Detalhe != Desmarcacao.MensagemDaManutencao);
+
+    /// <summary>Equipe, demanda do parque, só reservas pessoais em conflito e nenhuma manutenção: pergunta o motivo.</summary>
+    private bool PedeMotivo =>
+        EhEquipe
+        && _ultimoPedido?.Finalidade == FinalidadeDaReserva.DemandaDoParque
+        && _problema is { Status: HttpStatusCode.Conflict, Conflitos: { Count: > 0 } conflitos }
+        && _problema.Manutencoes is not { Count: > 0 }
+        && conflitos.All(c => c.Finalidade == FinalidadeDaReserva.ProjetoPessoal);
+
+    private RenderFragment? Erro(string campo) => builder =>
+    {
+        if (_problema is { Status: HttpStatusCode.BadRequest } p && p.Erros.TryGetValue(campo, out var mensagens))
+        {
+            foreach (var mensagem in mensagens)
+            {
+                builder.OpenElement(0, "p");
+                builder.AddAttribute(1, "class", "validation-message");
+                builder.AddContent(2, mensagem);
+                builder.CloseElement();
+            }
+        }
+    };
+
+    /// <summary>Os erros do 400 de um campo que o formulário não mostra (por exemplo, a máquina).</summary>
+    private IEnumerable<string> ErrosSemCampo() =>
+        _problema is { Status: HttpStatusCode.BadRequest } p
+            ? p.Erros.Where(e => !CamposDoFormulario.Contains(e.Key, StringComparer.OrdinalIgnoreCase)).SelectMany(e => e.Value)
+            : [];
+
+    private string FraseDaManutencao(ManutencaoNaAgenda manutencao)
+    {
+        var inicio = Horarios.ParaSaoPaulo(manutencao.Inicio);
+        var fim = Horarios.ParaSaoPaulo(manutencao.Fim);
+        var quando = inicio.Date == fim.Date
+            ? $"das {FormatadorEmPortugues.Hora(inicio)} às {FormatadorEmPortugues.Hora(fim)}"
+            : $"de {FormatadorEmPortugues.Dia(inicio)} {FormatadorEmPortugues.Hora(inicio)} a {FormatadorEmPortugues.Dia(fim)} {FormatadorEmPortugues.Hora(fim)}";
+        return $"A {_nomeDoAlvo} está em manutenção {quando} ({manutencao.Motivo}).";
+    }
+
+    private void AoDigitarMotivo(ChangeEventArgs evento)
+    {
+        _motivo = evento.Value?.ToString() ?? "";
+        _erroDoMotivo = null;
+    }
+
+    private PedidoDeReserva MontarPedido()
+    {
+        var demanda = EhEquipe && _modelo.Finalidade == FinalidadeDaReserva.DemandaDoParque;
+        return new PedidoDeReserva
+        {
+            EquipamentoId = Maquina.Id,
+            Inicio = Horarios.DeSaoPaulo(_modelo.Inicio!.Value),
+            Fim = Horarios.DeSaoPaulo(_modelo.Fim!.Value),
+            Finalidade = demanda ? FinalidadeDaReserva.DemandaDoParque : FinalidadeDaReserva.ProjetoPessoal,
+            Solicitante = demanda && !string.IsNullOrWhiteSpace(_modelo.Solicitante) ? _modelo.Solicitante.Trim() : null,
+            Descricao = string.IsNullOrWhiteSpace(_modelo.Descricao) ? null : _modelo.Descricao.Trim(),
+        };
+    }
+
+    private static PedidoDeReserva Copiar(PedidoDeReserva p, Guid equipamentoId, string? motivo) => new()
+    {
+        EquipamentoId = equipamentoId,
+        Inicio = p.Inicio,
+        Fim = p.Fim,
+        Finalidade = p.Finalidade,
+        Solicitante = p.Solicitante,
+        Descricao = p.Descricao,
+        MotivoDesmarcacao = motivo,
+    };
+
+    private Task EnviarFormularioAsync() => EnviarAsync(MontarPedido(), Maquina.Nome);
+
+    /// <summary>O mesmo pedido, em outra máquina do tipo que está livre (o botão do 409).</summary>
+    private Task ReservarNaAsync(EquipamentoResposta livre) =>
+        EnviarAsync(Copiar(_ultimoPedido!, livre.Id, _ultimoPedido!.MotivoDesmarcacao), livre.Nome);
+
+    /// <summary>O mesmo pedido, agora com o motivo: a API desmarca as pessoais e reserva.</summary>
+    private async Task DesmarcarEReservarAsync()
+    {
+        var motivo = _motivo.Trim();
+        if (motivo.Length == 0)
+        {
+            _erroDoMotivo = "Informe o motivo da desmarcação.";
+            return;
+        }
+
+        await EnviarAsync(Copiar(_ultimoPedido!, _ultimoPedido!.EquipamentoId!.Value, motivo), _nomeDoAlvo);
+    }
+
+    private async Task EnviarAsync(PedidoDeReserva pedido, string nomeDaMaquina)
+    {
+        _enviando = true;
+        _problema = null;
+        _sucesso = null;
+        _semConexao = false;
+        _erroDoMotivo = null;
+        _ultimoPedido = pedido;
+        _nomeDoAlvo = nomeDaMaquina;
+        try
+        {
+            using var resposta = await Http.PostAsJsonAsync("reservas", pedido, OpcoesDeJson.Padrao);
+            if (resposta.IsSuccessStatusCode)
+            {
+                var reserva = (await resposta.Content.ReadFromJsonAsync<ReservaResposta>(OpcoesDeJson.Padrao))!;
+                _sucesso = $"Reserva criada: {reserva.EquipamentoNome}, {FormatadorEmPortugues.Periodo(Horarios.ParaSaoPaulo(reserva.Inicio), Horarios.ParaSaoPaulo(reserva.Fim))}.";
+                _modelo = new ModeloDaReserva();
+                _motivo = "";
+                _ultimoPedido = null;
+                await AoReservar.InvokeAsync(reserva);
+                return;
+            }
+
+            _problema = await ProblemaDaApi.LerAsync(resposta);
+            if (_problema is { Status: HttpStatusCode.Conflict, Conflitos: null, MaquinasLivres: null, Manutencoes: null })
+            {
+                await AoFicarDesatualizada.InvokeAsync();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _semConexao = true;
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+}

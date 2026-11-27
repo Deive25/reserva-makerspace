@@ -201,3 +201,12 @@ textarea.invalid {
     right: 0.75rem;
     top: 0.5rem;
 }
+
+.alerta-sucesso {
+    border: 1px solid var(--sucesso);
+    background: var(--sucesso-fundo);
+    color: var(--sucesso);
+    border-radius: var(--raio);
+    padding: 0.6rem 0.8rem;
+    margin: 0.8rem 0 0;
+}

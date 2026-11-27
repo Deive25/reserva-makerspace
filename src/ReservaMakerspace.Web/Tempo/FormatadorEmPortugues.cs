@@ -35,6 +35,14 @@ public static class FormatadorEmPortugues
         return $"{Hora(inicio)}–{fimTexto}";
     }
 
+    /// <summary>
+    /// O período de uma reserva, já em São Paulo: "Sáb 28/11, 09:00–13:00"; atravessando a meia-noite, "Sáb 28/11 22:00 – Dom 29/11 02:00".
+    /// </summary>
+    public static string Periodo(DateTimeOffset inicio, DateTimeOffset fim) =>
+        inicio.Date == fim.Date
+            ? $"{Dia(inicio)}, {Intervalo(inicio, fim)}"
+            : $"{Dia(inicio)} {Hora(inicio)} – {Dia(fim)} {Hora(fim)}";
+
     /// <summary>"23 – 29 nov 2026"; cruzando meses, "30 nov – 6 dez 2026"; cruzando anos, "28 dez 2026 – 3 jan 2027".</summary>
     public static string Semana(DateOnly segunda)
     {

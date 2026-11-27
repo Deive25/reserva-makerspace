@@ -1,0 +1,201 @@
+@using System.Globalization
+
+@* A grade de 24 h por 7 dias. As 7 colunas ficam sempre no HTML; no celular o CSS mostra só a do dia ativo (plano do 1.8, decisão 11). *@
+<div class="semana" role="group" aria-label="Agenda da semana de @FormatadorEmPortugues.Semana(Segunda)">
+    <div class="cab">
+        <span class="canto" aria-hidden="true"></span>
+        @foreach (var dia in _dias)
+        {
+            <button type="button" class="@ClasseDoCabecalho(dia)" aria-pressed="@(dia == DiaAtivo ? "true" : "false")"
+                    aria-current="@(dia == Hoje ? "date" : null)" @onclick="() => AoEscolherDia.InvokeAsync(dia)">
+                <span class="dia-sem">@FormatadorEmPortugues.DiaDaSemana(dia)</span> <span class="dia-num">@dia.Day</span><span class="dia-mes">/@dia.Month.ToString("00", CultureInfo.InvariantCulture)</span>
+            </button>
+        }
+    </div>
+
+    <div class="corpo">
+        <div class="horas" aria-hidden="true">
+            @for (var hora = 0; hora < 24; hora++)
+            {
+                <span>@hora.ToString("00", CultureInfo.InvariantCulture)h</span>
+            }
+        </div>
+
+        @foreach (var dia in _dias)
+        {
+            <div class="@ClasseDaColuna(dia)" data-dia="@dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
+                @if (dia == Hoje)
+                {
+                    <div class="sombra" style="height:@Porcento(MinutosDe(Agora, dia))%"></div>
+                }
+
+                <div class="vagas">
+                    @for (var hora = 0; hora < 24; hora++)
+                    {
+                        var h = hora;
+                        if (_ocupadas[dia].Contains(h))
+                        {
+                            continue;
+                        }
+
+                        var inicioDaHora = Horarios.InicioDoDia(dia).AddHours(h);
+                        var passada = inicioDaHora <= Agora;
+                        <button type="button" class="vaga" style="grid-row:@(h + 1)" disabled="@passada"
+                                aria-label="Reservar @FormatadorEmPortugues.Dia(dia) às @h.ToString("00", CultureInfo.InvariantCulture):00"
+                                @onclick="() => EscolherHoraAsync(inicioDaHora)"></button>
+                    }
+                </div>
+
+                @foreach (var bloco in _blocos[dia])
+                {
+                    <div class="@bloco.Classe" style="top:@Porcento(bloco.De)%;height:@Porcento(bloco.Ate - bloco.De)%">
+                        <b>@bloco.Titulo</b>
+                        <span class="h">@bloco.Horario</span>
+                        @foreach (var linha in bloco.Linhas)
+                        {
+                            <span class="linha">@linha</span>
+                        }
+                    </div>
+                }
+
+                @if (dia == Hoje)
+                {
+                    <div class="agora" style="top:@Porcento(MinutosDe(Agora, dia))%" aria-hidden="true"></div>
+                }
+            </div>
+        }
+    </div>
+
+    <ul class="legenda" aria-label="Legenda">
+        <li><i class="minha"></i>Sua reserva</li>
+        <li><i class="outra"></i>Ocupada</li>
+        <li><i class="parque"></i>Demanda do parque</li>
+        <li><i class="manut"></i>Manutenção</li>
+    </ul>
+</div>
+
+@code {
+    private sealed record Bloco(string Classe, string Titulo, string Horario, IReadOnlyList<string> Linhas, double De, double Ate);
+
+    private DateOnly[] _dias = [];
+    private Dictionary<DateOnly, List<Bloco>> _blocos = [];
+    private Dictionary<DateOnly, HashSet<int>> _ocupadas = [];
+
+    /// <summary>A segunda-feira que abre a semana mostrada.</summary>
+    [Parameter, EditorRequired] public DateOnly Segunda { get; set; }
+
+    [Parameter, EditorRequired] public AgendaResposta Agenda { get; set; } = default!;
+
+    /// <summary>A Equipe e a Coordenação veem quem reservou; o Usuário só vê o que a API manda dele.</summary>
+    [Parameter] public bool EhEquipe { get; set; }
+
+    /// <summary>O "agora" em São Paulo (do <c>TimeProvider</c>), para marcar o hoje, o passado e a linha do agora.</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Agora { get; set; }
+
+    /// <summary>O dia que o celular mostra.</summary>
+    [Parameter, EditorRequired] public DateOnly DiaAtivo { get; set; }
+
+    [Parameter] public EventCallback<DateOnly> AoEscolherDia { get; set; }
+
+    /// <summary>A hora vazia escolhida (início da hora, em São Paulo).</summary>
+    [Parameter] public EventCallback<DateTimeOffset> AoEscolherHora { get; set; }
+
+    private DateOnly Hoje => Horarios.DiaDe(Agora);
+
+    protected override void OnParametersSet()
+    {
+        _dias = Enumerable.Range(0, 7).Select(Segunda.AddDays).ToArray();
+        _blocos = _dias.ToDictionary(d => d, _ => new List<Bloco>());
+        _ocupadas = _dias.ToDictionary(d => d, _ => new HashSet<int>());
+
+        foreach (var reserva in Agenda.Reservas)
+        {
+            foreach (var pedaco in Horarios.CortarPorDia(reserva.Inicio, reserva.Fim, Segunda))
+            {
+                Adicionar(pedaco, BlocoDaReserva(reserva, pedaco));
+            }
+        }
+
+        foreach (var manutencao in Agenda.Manutencoes)
+        {
+            foreach (var pedaco in Horarios.CortarPorDia(manutencao.Inicio, manutencao.Fim, Segunda))
+            {
+                Adicionar(pedaco, Montar("ev manut", "Manutenção", pedaco, [manutencao.Motivo]));
+            }
+        }
+    }
+
+    private void Adicionar(PedacoDoDia pedaco, Bloco bloco)
+    {
+        _blocos[pedaco.Dia].Add(bloco);
+        var primeira = (int)(bloco.De / 60);
+        var ultima = (int)Math.Ceiling(bloco.Ate / 60) - 1;
+        for (var hora = primeira; hora <= ultima; hora++)
+        {
+            _ocupadas[pedaco.Dia].Add(hora);
+        }
+    }
+
+    private Bloco BlocoDaReserva(ReservaNaAgenda reserva, PedacoDoDia pedaco)
+    {
+        var linhas = new List<string>();
+        if (EhEquipe && !reserva.Minha)
+        {
+            if (!string.IsNullOrWhiteSpace(reserva.OperadorNome))
+            {
+                linhas.Add(reserva.OperadorNome);
+            }
+
+            if (!string.IsNullOrWhiteSpace(reserva.Solicitante))
+            {
+                linhas.Add($"para {reserva.Solicitante}");
+            }
+        }
+
+        if (reserva.Minha)
+        {
+            return Montar("ev minha", "Sua reserva", pedaco, linhas);
+        }
+
+        return reserva.Finalidade == FinalidadeDaReserva.DemandaDoParque
+            ? Montar("ev parque", "Demanda do parque", pedaco, linhas)
+            : Montar("ev outra", "Ocupada", pedaco, linhas);
+    }
+
+    private static Bloco Montar(string classe, string titulo, PedacoDoDia pedaco, IReadOnlyList<string> linhas)
+    {
+        var de = MinutosDe(pedaco.Inicio, pedaco.Dia);
+        var ate = MinutosDe(pedaco.Fim, pedaco.Dia);
+        var texto = new List<string>(linhas);
+        if (pedaco.ContinuaDoAntes || pedaco.ContinuaDepois)
+        {
+            texto.Add(pedaco.ContinuaDoAntes && pedaco.ContinuaDepois ? "continua dos dois lados"
+                : pedaco.ContinuaDoAntes ? "continua do dia anterior" : "continua no dia seguinte");
+        }
+
+        var cortes = (pedaco.ContinuaDoAntes ? " corta-cima" : "") + (pedaco.ContinuaDepois ? " corta-baixo" : "");
+        return new Bloco(classe + cortes, titulo, FormatadorEmPortugues.Intervalo(pedaco.Inicio, pedaco.Fim), texto, de, ate);
+    }
+
+    /// <summary>Os minutos desde a meia-noite de São Paulo do dia (0 a 1440).</summary>
+    private static double MinutosDe(DateTimeOffset instante, DateOnly dia) =>
+        Math.Clamp((instante - Horarios.InicioDoDia(dia)).TotalMinutes, 0, 1440);
+
+    private static string Porcento(double minutos) =>
+        (minutos / 1440 * 100).ToString("0.####", CultureInfo.InvariantCulture);
+
+    private string ClasseDoCabecalho(DateOnly dia) =>
+        "dia-aba" + (dia == Hoje ? " hoje" : "") + (dia == DiaAtivo ? " ativo" : "");
+
+    private string ClasseDaColuna(DateOnly dia) =>
+        "dia-col" + (dia == Hoje ? " hoje" : dia < Hoje ? " passado" : "") + (dia == DiaAtivo ? " ativo" : "");
+
+    private async Task EscolherHoraAsync(DateTimeOffset inicioDaHora)
+    {
+        // O botão da hora passada já vem desligado; a conferência fica aqui também, para a regra não depender do HTML.
+        if (inicioDaHora > Agora)
+        {
+            await AoEscolherHora.InvokeAsync(inicioDaHora);
+        }
+    }
+}
