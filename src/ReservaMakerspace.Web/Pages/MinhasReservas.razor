@@ -1,7 +1,131 @@
 @page "/minhas-reservas"
 @attribute [Authorize]
+@using System.Text.Json
+@inject HttpClient Http
+@inject Horarios Horas
 
 <PageTitle>Minhas reservas · Reserva Makerspace</PageTitle>
 
 <h1>Minhas reservas</h1>
-@* A lista e o cancelamento entram na tarefa 6 do incremento 1.8. *@
+
+@if (_erro is not null)
+{
+    <p class="alerta alerta-erro" role="alert">@_erro</p>
+}
+else if (_reservas is null)
+{
+    <p class="carregando" role="status">Carregando…</p>
+}
+else
+{
+    <p class="resumo">@Resumo</p>
+
+    <div class="abas" role="group" aria-label="Quais reservas mostrar">
+        <button type="button" class="aba @(_aba == Aba.Proximas ? "ativa" : "")" aria-pressed="@(_aba == Aba.Proximas ? "true" : "false")" @onclick="() => _aba = Aba.Proximas">Próximas</button>
+        <button type="button" class="aba @(_aba == Aba.Historico ? "ativa" : "")" aria-pressed="@(_aba == Aba.Historico ? "true" : "false")" @onclick="() => _aba = Aba.Historico">Histórico</button>
+    </div>
+
+    @if (_aviso is not null)
+    {
+        <p class="alerta-aviso" role="status">@_aviso</p>
+    }
+
+    var lista = _aba == Aba.Proximas ? Proximas() : Historico();
+
+    @if (lista.Count == 0)
+    {
+        <p class="vazio">@(_aba == Aba.Proximas ? "Nenhuma reserva próxima." : "Nenhuma reserva no histórico.")</p>
+    }
+    else
+    {
+        <ul class="lista">
+            @foreach (var reserva in lista)
+            {
+                <ItemDeReserva @key="reserva.Id" Reserva="reserva" Agora="Horas.Agora" Ocupado="_cancelando" AoConfirmar="CancelarAsync" />
+            }
+        </ul>
+    }
+}
+
+@code {
+    /// <summary>O limite de reservas pessoais ativas ao mesmo tempo (spec §4.2, regra 5).</summary>
+    private const int LimiteDePessoais = 2;
+
+    private enum Aba { Proximas, Historico }
+
+    private List<ReservaResposta>? _reservas;
+    private Aba _aba = Aba.Proximas;
+    private string? _erro;
+    private string? _aviso;
+    private bool _cancelando;
+
+    private string Resumo
+    {
+        get
+        {
+            var agora = Horas.Agora;
+            var ativas = _reservas!.Count(r =>
+                r.Situacao == SituacaoDaReserva.Ativa && r.Finalidade == FinalidadeDaReserva.ProjetoPessoal && r.Fim > agora);
+            return $"{ativas} {(ativas == 1 ? "ativa" : "ativas")} de {LimiteDePessoais} pessoais";
+        }
+    }
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    /// <summary>As ativas que ainda não acabaram (a em andamento inclusive), da mais próxima para a mais distante.</summary>
+    private List<ReservaResposta> Proximas() =>
+        [.. _reservas!.Where(r => EhProxima(r, Horas.Agora)).OrderBy(r => r.Inicio)];
+
+    /// <summary>As que acabaram (<c>fim</c> até o agora) e as canceladas, da mais recente para a mais antiga.</summary>
+    private List<ReservaResposta> Historico() =>
+        [.. _reservas!.Where(r => !EhProxima(r, Horas.Agora)).OrderByDescending(r => r.Inicio)];
+
+    private static bool EhProxima(ReservaResposta reserva, DateTimeOffset agora) =>
+        reserva.Situacao == SituacaoDaReserva.Ativa && reserva.Fim > agora;
+
+    private async Task CarregarAsync()
+    {
+        _erro = null;
+        try
+        {
+            using var resposta = await Http.GetAsync("me/reservas");
+            if (!resposta.IsSuccessStatusCode)
+            {
+                _erro = (await ProblemaDaApi.LerAsync(resposta)).Mensagem;
+                return;
+            }
+
+            _reservas = await resposta.Content.ReadFromJsonAsync<List<ReservaResposta>>(OpcoesDeJson.Padrao) ?? [];
+        }
+        catch (HttpRequestException)
+        {
+            _erro = ProblemaDaApi.SemConexao;
+        }
+        catch (JsonException)
+        {
+            _erro = "Não foi possível ler as reservas.";
+        }
+    }
+
+    private async Task CancelarAsync(Guid id)
+    {
+        _cancelando = true;
+        _aviso = null;
+        try
+        {
+            using var resposta = await Http.PostAsync($"reservas/{id}/cancelamento", content: null);
+
+            // Um 409 (a reserva começou enquanto a tela estava aberta) e qualquer outra recusa: o detail da API.
+            _aviso = resposta.IsSuccessStatusCode ? "Reserva cancelada." : (await ProblemaDaApi.LerAsync(resposta)).Mensagem;
+            await CarregarAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _aviso = ProblemaDaApi.SemConexao;
+        }
+        finally
+        {
+            _cancelando = false;
+        }
+    }
+}

@@ -1,0 +1,64 @@
+.item {
+    list-style: none;
+    background: var(--superficie);
+    border: 1px solid var(--linha);
+    border-radius: var(--raio);
+    padding: 0.7rem 0.8rem;
+}
+
+.chip {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 1px 0.55rem;
+    border-radius: 999px;
+    margin-bottom: 0.3rem;
+}
+
+.chip.ativa {
+    background: var(--minha);
+    color: var(--minha-texto);
+}
+
+.chip.cancelada {
+    background: var(--erro-fundo);
+    color: var(--erro);
+    border: 1px solid var(--erro);
+}
+
+.chip.neutra {
+    background: var(--outra);
+    color: var(--outra-texto);
+}
+
+.quando {
+    font-family: var(--mono);
+    font-weight: 600;
+}
+
+.maquina,
+.descricao {
+    color: var(--texto2);
+    font-size: 0.9rem;
+}
+
+.motivo {
+    margin-top: 0.4rem;
+    padding: 0.3rem 0.5rem;
+    border-left: 3px solid var(--erro);
+    background: var(--fundo);
+    font-size: 0.875rem;
+}
+
+.item > .botao,
+.confirmacao {
+    margin-top: 0.6rem;
+}
+
+.confirmacao p {
+    margin: 0 0 0.4rem;
+}
+
+.confirmacao .botao {
+    margin-right: 0.4rem;
+}
