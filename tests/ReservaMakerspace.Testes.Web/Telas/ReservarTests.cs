@@ -151,6 +151,24 @@ public class ReservarTests : ContextoDaAgenda
     }
 
     [Fact]
+    public void Enviar_duas_vezes_enquanto_o_pedido_esta_no_ar_manda_um_POST_so()
+    {
+        var liberar = new TaskCompletionSource<HttpResponseMessage>();
+        var tela = Abrir();
+        Preencher(tela);
+        Api.Responder = pedido => pedido.Metodo == HttpMethod.Post ? liberar.Task : Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        Enviar(tela);
+        tela.WaitForAssertion(() => Assert.True(tela.Find("button[type=submit]").HasAttribute("disabled")));
+        Enviar(tela);
+
+        Assert.Single(PedidosDeReserva());
+        liberar.SetResult(Criada(Assert.Single(PedidosDeReserva())));
+        tela.WaitForAssertion(() => Assert.False(tela.Find("button[type=submit]").HasAttribute("disabled")));
+        Assert.Single(PedidosDeReserva());
+    }
+
+    [Fact]
     public void O_400_mostra_os_erros_ao_lado_de_cada_campo()
     {
         RespostaDoPost = _ => ManipuladorFalso.Json(HttpStatusCode.BadRequest, new
