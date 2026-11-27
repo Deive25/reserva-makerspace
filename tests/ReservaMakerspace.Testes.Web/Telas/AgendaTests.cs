@@ -390,4 +390,46 @@ public class AgendaTests : ContextoDaAgenda
 
         tela.WaitForAssertion(() => Assert.Contains("Não foi possível falar com o servidor.", tela.Markup));
     }
+
+    [Fact]
+    public void Depois_de_uma_falha_da_agenda_o_botao_Tentar_de_novo_refaz_o_pedido()
+    {
+        var tela = Abrir();
+        var padrao = Api.Responder;
+        Api.Responder = pedido => pedido.Caminho.EndsWith("/agenda", StringComparison.Ordinal)
+            ? Task.FromResult(Problema(HttpStatusCode.InternalServerError, "Erro no servidor."))
+            : padrao(pedido);
+        tela.FindAll("button").First(b => b.TextContent == "›").Click();
+        tela.WaitForAssertion(() => Assert.Single(tela.FindAll("[role=alert]")));
+        Assert.Equal(2, PedidosDeAgenda().Length);
+        Api.Responder = padrao;
+
+        tela.FindAll("button").First(b => b.TextContent == "Tentar de novo").Click();
+
+        tela.WaitForAssertion(() => Assert.Equal(7, tela.FindAll(".dia-col").Count));
+        Assert.Empty(tela.FindAll("[role=alert]"));
+        Assert.Equal(3, PedidosDeAgenda().Length);
+        // Pediu a mesma semana que tinha falhado.
+        Assert.Equal(Parametro(PedidosDeAgenda()[1], "de"), Parametro(PedidosDeAgenda()[2], "de"));
+    }
+
+    [Fact]
+    public void Depois_de_uma_falha_do_catalogo_o_botao_Tentar_de_novo_carrega_o_catalogo_e_a_agenda()
+    {
+        ComSessao();
+        var padrao = Api.Responder;
+        Api.Responder = pedido => pedido.Caminho == "/tipos-de-equipamento"
+            ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError))
+            : padrao(pedido);
+        var tela = AbrirAgenda();
+        Assert.Contains("Não foi possível carregar as máquinas.", tela.Markup);
+        Assert.Empty(PedidosDeAgenda());
+        Api.Responder = padrao;
+
+        tela.FindAll("button").First(b => b.TextContent == "Tentar de novo").Click();
+
+        tela.WaitForAssertion(() => Assert.Equal(7, tela.FindAll(".dia-col").Count));
+        Assert.Equal(2, Api.Pedidos.Count(p => p.Caminho == "/tipos-de-equipamento"));
+        Assert.Single(PedidosDeAgenda());
+    }
 }

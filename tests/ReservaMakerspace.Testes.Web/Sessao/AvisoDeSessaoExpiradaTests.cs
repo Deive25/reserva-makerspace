@@ -129,4 +129,37 @@ public class AvisoDeSessaoExpiradaTests : ContextoDaAgenda
 
         app.WaitForAssertion(() => Assert.Equal("/login", Caminho));
     }
+
+    // A trava da Agenda (_catalogoTentado e _pedida) contra o laço de pedidos depois de um 401.
+    [Fact]
+    public async Task Um_401_no_catalogo_nao_faz_a_agenda_pedir_em_laco()
+    {
+        ComSessao();
+        Recusar(pedido => pedido.Caminho.StartsWith("/tipos-de-equipamento", StringComparison.Ordinal)
+            || pedido.Caminho == "/equipamentos");
+
+        var app = Abrir("/agenda");
+        app.WaitForAssertion(() => Assert.Equal("/login?motivo=sessao-expirada", Caminho));
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, Api.Pedidos.Count(p => p.Caminho == "/tipos-de-equipamento"));
+        Assert.Equal(1, Api.Pedidos.Count(p => p.Caminho == "/equipamentos"));
+        Assert.Empty(PedidosDeAgenda());
+    }
+
+    [Fact]
+    public async Task Um_401_na_primeira_agenda_nao_faz_a_pagina_pedir_de_novo_em_laco()
+    {
+        ComSessao();
+        Recusar(EhAgenda);
+
+        var app = Abrir("/agenda");
+        app.WaitForAssertion(() => Assert.Equal("/login?motivo=sessao-expirada", Caminho));
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+
+        // A troca para /login refaz os parâmetros da página (maquina e semana somem da URL) antes de ela sair: o mesmo
+        // pedido não sai de novo e o catálogo também não.
+        Assert.Single(PedidosDeAgenda());
+        Assert.Equal(1, Api.Pedidos.Count(p => p.Caminho == "/tipos-de-equipamento"));
+    }
 }
