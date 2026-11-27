@@ -30,10 +30,14 @@ public sealed class LinhaDaAgenda
     /// A forma pública (plano do 1.6, decisão 3). A Equipe e a Coordenação veem o id, o nome e o solicitante de todas;
     /// o Usuário, só os das reservas dele. O nome do operador de outra pessoa nunca sai para o Usuário.
     /// </summary>
-    public ReservaNaAgenda Visivel(Guid quemPede, bool ehDaEquipe) =>
-        ehDaEquipe || OperadorId == quemPede
-            ? new ReservaNaAgenda(Inicio, Fim, Finalidade, Id, OperadorNome, Solicitante)
+    public ReservaNaAgenda Visivel(Guid quemPede, bool ehDaEquipe)
+    {
+        // "minha" vale para todos, inclusive para a Equipe, que vê o id de todas (plano do 1.8, decisão 4).
+        var minha = OperadorId == quemPede;
+        return ehDaEquipe || minha
+            ? new ReservaNaAgenda(Inicio, Fim, Finalidade, Id, OperadorNome, Solicitante, minha)
             : new ReservaNaAgenda(Inicio, Fim, Finalidade);
+    }
 }
 
 /// <summary>As duas consultas da agenda que a disponibilidade, a agenda e a criação da reserva dividem.</summary>

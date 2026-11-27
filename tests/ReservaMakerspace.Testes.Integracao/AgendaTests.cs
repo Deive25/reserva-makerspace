@@ -261,4 +261,80 @@ public class AgendaTests(FabricaDaApi fabrica)
         Assert.Equal("Pessoa de Teste", conflito.GetProperty("operadorNome").GetString());
         Assert.Equal("Prof. Daniel", conflito.GetProperty("solicitante").GetString());
     }
+
+    private static bool Minha(JsonElement reserva) => reserva.GetProperty("minha").GetBoolean();
+
+    [Fact]
+    public async Task O_Usuario_ve_minha_true_so_nas_reservas_dele_e_o_campo_sempre_aparece()
+    {
+        var (tipo, maquina, equipe) = await MontarAsync();
+        var ana = await _reservas.PessoaTreinadaAsync(tipo.Id);
+        var bia = await _reservas.PessoaTreinadaAsync(tipo.Id);
+        var dia = Dia(3);
+        using var daEquipe = fabrica.Contas.ClienteCom(equipe.Token);
+        using var daAna = fabrica.Contas.ClienteCom(ana.Token);
+        using var daBia = fabrica.Contas.ClienteCom(bia.Token);
+        await ReservarOkAsync(daAna, maquina.Id, dia.AddHours(9), dia.AddHours(10));
+        await ReservarOkAsync(daBia, maquina.Id, dia.AddHours(10), dia.AddHours(11));
+        await ReservarOkAsync(daEquipe, maquina.Id, dia.AddHours(11), dia.AddHours(12), "DemandaDoParque", "Prof. Daniel");
+
+        var resposta = await daAna.GetAsync(
+            Rota(maquina.Id, dia.AddHours(8), dia.AddHours(13)), TestContext.Current.CancellationToken);
+
+        using var corpo = await Json.DocumentoAsync(resposta);
+        var reservas = corpo.RootElement.GetProperty("reservas").EnumerateArray().ToList();
+        Assert.Equal([true, false, false], reservas.Select(Minha));
+    }
+
+    [Fact]
+    public async Task A_Equipe_ve_minha_true_so_nas_dela_embora_receba_o_reservaId_de_todas()
+    {
+        var (tipo, maquina, equipe) = await MontarAsync();
+        var ana = await _reservas.PessoaTreinadaAsync(tipo.Id);
+        var dia = Dia(3);
+        using var daEquipe = fabrica.Contas.ClienteCom(equipe.Token);
+        using var daAna = fabrica.Contas.ClienteCom(ana.Token);
+        await ReservarOkAsync(daAna, maquina.Id, dia.AddHours(9), dia.AddHours(10));
+        await ReservarOkAsync(daEquipe, maquina.Id, dia.AddHours(10), dia.AddHours(11), "DemandaDoParque", "Prof. Daniel");
+
+        var resposta = await daEquipe.GetAsync(
+            Rota(maquina.Id, dia.AddHours(8), dia.AddHours(13)), TestContext.Current.CancellationToken);
+
+        using var corpo = await Json.DocumentoAsync(resposta);
+        var reservas = corpo.RootElement.GetProperty("reservas").EnumerateArray().ToList();
+        Assert.All(reservas, r => Assert.True(Tem(r, "reservaId")));
+        Assert.Equal([false, true], reservas.Select(Minha));
+    }
+
+    [Fact]
+    public async Task Os_conflitos_do_409_da_reserva_trazem_minha_certo_para_o_Usuario_e_para_a_Equipe()
+    {
+        var (tipo, maquina, equipe) = await MontarAsync();
+        var ana = await _reservas.PessoaTreinadaAsync(tipo.Id);
+        var dia = Dia(3);
+        using var daEquipe = fabrica.Contas.ClienteCom(equipe.Token);
+        using var daAna = fabrica.Contas.ClienteCom(ana.Token);
+        await ReservarOkAsync(daAna, maquina.Id, dia.AddHours(9), dia.AddHours(10));
+        await ReservarOkAsync(daEquipe, maquina.Id, dia.AddHours(10), dia.AddHours(11), "DemandaDoParque");
+
+        // A Ana bate na reserva da Equipe (e na dela): só a dela é "minha".
+        var daAnaResposta = await ReservarAsync(daAna, maquina.Id, dia.AddHours(9).AddMinutes(30), dia.AddHours(10).AddMinutes(30));
+        Assert.Equal(HttpStatusCode.Conflict, daAnaResposta.StatusCode);
+        using (var corpo = await Json.DocumentoAsync(daAnaResposta))
+        {
+            var conflitos = corpo.RootElement.GetProperty("conflitos").EnumerateArray().ToList();
+            Assert.Equal([true, false], conflitos.Select(Minha));
+        }
+
+        // A Equipe, no mesmo horário: vê o id das duas, e só a dela é "minha".
+        var daEquipeResposta = await ReservarAsync(
+            daEquipe, maquina.Id, dia.AddHours(9).AddMinutes(30), dia.AddHours(10).AddMinutes(30), "DemandaDoParque");
+        Assert.Equal(HttpStatusCode.Conflict, daEquipeResposta.StatusCode);
+        using (var corpo = await Json.DocumentoAsync(daEquipeResposta))
+        {
+            var conflitos = corpo.RootElement.GetProperty("conflitos").EnumerateArray().ToList();
+            Assert.All(conflitos, c => Assert.True(Tem(c, "reservaId")));
+            Assert.Equal([false, true], conflitos.Select(Minha));
+        }
+    }
 }

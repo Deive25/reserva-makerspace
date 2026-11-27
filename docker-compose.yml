@@ -35,6 +35,8 @@ services:
       # Dados de exemplo (tipos, máquinas e uma pessoa em cada papel). A senha vale para as três pessoas.
       DadosDeExemplo__Aplicar: "true"
       DadosDeExemplo__Senha: ${EXEMPLO_SENHA:-}
+      # O Blazor (dotnet run --project src/ReservaMakerspace.Web) roda nesta origem; sem ela o navegador bloqueia as chamadas.
+      Cors__Origens__0: http://localhost:5180
 
 volumes:
   dados-banco:

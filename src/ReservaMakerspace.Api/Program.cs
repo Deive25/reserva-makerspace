@@ -26,6 +26,18 @@ builder.Services.AddDbContext<MakerspaceDbContext>(opcoes =>
 
 builder.Services.AddAutenticacao(jwt);
 
+// CORS só liga quando há origens configuradas (Cors:Origens). Sem nenhuma, a API não responde a CORS, como antes.
+// Libera qualquer cabeçalho (Authorization, Content-Type) e método, mas só para essas origens (plano do 1.8, decisão 3).
+var origensPermitidas = (builder.Configuration.GetSection("Cors:Origens").Get<string[]>() ?? [])
+    .Where(o => !string.IsNullOrWhiteSpace(o))
+    .Select(o => o.Trim().TrimEnd('/'))
+    .ToArray();
+if (origensPermitidas.Length > 0)
+{
+    builder.Services.AddCors(opcoes => opcoes.AddDefaultPolicy(politica =>
+        politica.WithOrigins(origensPermitidas).AllowAnyHeader().AllowAnyMethod()));
+}
+
 builder.Services.AddHealthChecks().AddDbContextCheck<MakerspaceDbContext>();
 
 builder.Services.AddProblemDetails(opcoes =>
@@ -74,6 +86,12 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+// O CORS vem antes da autenticação: toda rota exige login (FallbackPolicy), e o preflight (OPTIONS) não leva token.
+if (origensPermitidas.Length > 0)
+{
+    app.UseCors();
+}
 
 app.UseAuthentication();
 app.UseAuthorization();
