@@ -1,0 +1,94 @@
+.pagina {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* O cabeçalho é o tapete de corte: verde com a grade de 12 px. */
+.topo {
+    background-color: var(--tapete);
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+    background-size: 12px 12px;
+    color: var(--tapete-texto);
+    padding: 0.6rem 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+}
+
+.marca {
+    font-family: var(--mono);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.marca i {
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 2px solid var(--amarelo);
+    display: inline-block;
+}
+
+.nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.nav ::deep a {
+    color: var(--tapete-texto);
+    text-decoration: none;
+    padding: 0.25rem 0;
+}
+
+.nav ::deep a.active {
+    font-weight: 600;
+    box-shadow: 0 2px 0 #f08c4a;
+}
+
+.usuario {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.sair {
+    background: transparent;
+    color: var(--tapete-texto);
+    border: 1px solid var(--tapete-texto2);
+    border-radius: var(--raio);
+    padding: 0.25rem 0.75rem;
+    cursor: pointer;
+}
+
+.sair:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+/* No fundo verde, o foco é amarelo (o laranja some no verde). */
+.topo ::deep a:focus-visible,
+.sair:focus-visible {
+    outline-color: var(--amarelo);
+}
+
+.conteudo {
+    flex: 1;
+    padding: 1rem;
+}
+
+@media (max-width: 640px) {
+    .usuario {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+    }
+}
