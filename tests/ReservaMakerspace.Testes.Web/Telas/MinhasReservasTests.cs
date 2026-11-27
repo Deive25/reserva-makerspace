@@ -3,6 +3,7 @@ using Bunit;
 using ReservaMakerspace.Contratos.Reservas;
 using ReservaMakerspace.Dominio;
 using ReservaMakerspace.Testes.Web.Apoio;
+using ReservaMakerspace.Web.Componentes;
 using ReservaMakerspace.Web.Pages;
 
 namespace ReservaMakerspace.Testes.Web.Telas;
@@ -299,5 +300,44 @@ public class MinhasReservasTests : ContextoDaAgenda
         var tela = Render<MinhasReservas>();
 
         tela.WaitForAssertion(() => Assert.Equal("Não foi possível falar com o servidor.", tela.Find("[role=alert]").TextContent));
+    }
+
+    [Theory]
+    [InlineData(SituacaoDaReserva.CanceladaPeloDono)]
+    [InlineData(SituacaoDaReserva.CanceladaPelaEquipe)]
+    [InlineData(SituacaoDaReserva.CanceladaPorManutencao)]
+    public void Uma_reserva_cancelada_com_inicio_no_futuro_nao_mostra_Cancelar(SituacaoDaReserva situacao)
+    {
+        var reserva = Dela(Sp(2026, 11, 28, 9), Sp(2026, 11, 28, 13), situacao);
+
+        var item = Render<ItemDeReserva>(p => p.Add(i => i.Reserva, reserva).Add(i => i.Agora, AgoraInicial));
+
+        Assert.Empty(item.FindAll("button"));
+        Assert.DoesNotContain("Cancelar", item.Find("li").TextContent.Replace("Cancelada", ""));
+    }
+
+    [Fact]
+    public void A_ativa_com_inicio_no_futuro_mostra_Cancelar_no_item()
+    {
+        var reserva = Dela(Sp(2026, 11, 28, 9), Sp(2026, 11, 28, 13));
+
+        var item = Render<ItemDeReserva>(p => p.Add(i => i.Reserva, reserva).Add(i => i.Agora, AgoraInicial));
+
+        Assert.Equal("Cancelar", Assert.Single(item.FindAll("button")).TextContent);
+    }
+
+    [Fact]
+    public void A_pessoal_que_acaba_exatamente_agora_nao_conta_no_topo_e_um_minuto_depois_conta()
+    {
+        // O agora é 17:40: fim igual ao agora já acabou.
+        ReservasDaPessoa.Add(Dela(Sp(2026, 11, 27, 14, 40), Sp(2026, 11, 27, 17, 40)));
+
+        var tela = Abrir();
+
+        Assert.Equal("0 ativas de 2 pessoais", tela.Find(".resumo").TextContent);
+
+        ReservasDaPessoa.Add(Dela(Sp(2026, 11, 27, 14, 41), Sp(2026, 11, 27, 17, 41)));
+        var depois = Abrir();
+        Assert.Equal("1 ativa de 2 pessoais", depois.Find(".resumo").TextContent);
     }
 }

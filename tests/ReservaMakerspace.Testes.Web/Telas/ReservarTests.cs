@@ -119,6 +119,20 @@ public class ReservarTests : ContextoDaAgenda
     }
 
     [Fact]
+    public void Clicar_numa_hora_vazia_apaga_a_mensagem_de_sucesso_anterior()
+    {
+        var tela = Abrir();
+        Preencher(tela);
+        Enviar(tela);
+        tela.WaitForAssertion(() => Assert.Single(tela.FindAll(".painel-reserva .alerta-sucesso")));
+
+        tela.Find("button[aria-label=\"Reservar Sáb 28/11 às 15:00\"]").Click();
+
+        Assert.Empty(tela.FindAll(".painel-reserva .alerta-sucesso"));
+        Assert.Equal("2026-11-28T15:00:00", tela.Find("#inicio").GetAttribute("value"));
+    }
+
+    [Fact]
     public void O_botao_fica_desligado_enquanto_o_pedido_esta_no_ar()
     {
         var liberar = new TaskCompletionSource<HttpResponseMessage>();
