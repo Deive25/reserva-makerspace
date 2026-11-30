@@ -2,7 +2,7 @@
 
 Em parques tecnológicos como o Itec Park, onde trabalhei como bolsista, a cortadora a laser, as impressoras 3D e o scanner 3D ficam ocupados o dia inteiro. Com o controle em planilha, as reservas conflitam (há mais de uma máquina do mesmo tipo e ninguém sabe qual foi marcada), gente sem treinamento usa as máquinas e a manutenção não bloqueia a agenda.
 
-Este projeto é uma API de reservas com regras claras e testadas (.NET 10, ASP.NET Core, EF Core e PostgreSQL), com uma interface em Blazor prevista para depois.
+Este projeto é uma API de reservas com regras claras e testadas (.NET 10, ASP.NET Core, EF Core e PostgreSQL), com uma interface em Blazor WebAssembly para quem reserva (login, agenda semanal, reservar e cancelar).
 
 ## Estado
 
@@ -15,7 +15,18 @@ Roteiro em `docs/specs/2026-11-24-c1-reserva-makerspace-design.md` (§9).
 - **1.5 Reservas, o núcleo: concluído.** Qualquer pessoa logada reserva uma máquina (`POST /reservas`) com as regras da §4.2 da spec: treinamento válido até o fim da reserva, sem sobreposição (mesmo com pedidos simultâneos), duração máxima do tipo, até 7 dias de antecedência e no máximo 2 reservas pessoais ativas. A Equipe e a Coordenação também fazem demandas do parque (até 30 dias, sem duração máxima). Cada pessoa vê e cancela as suas, e a Equipe lista as de todos. Revogar um treinamento cancela as reservas futuras da pessoa no tipo, e uma máquina com reservas futuras não é desativada. A concorrência está no ADR 0006.
 - **1.6 Disponibilidade, agenda e desmarcação: concluído.** `GET /disponibilidade` lista as máquinas livres de um tipo num intervalo, e `GET /equipamentos/{id}/agenda` mostra as reservas de uma máquina numa janela de até 31 dias (o nome de quem reservou só aparece para a Equipe; o Usuário o vê nas reservas dele). A Equipe e a Coordenação podem desmarcar reservas pessoais para encaixar uma demanda do parque, com o campo `motivoDesmarcacao` do `POST /reservas` e as 4 travas da spec, na mesma transação da criação. Todo 409 de agenda traz também as máquinas livres. As decisões estão no ADR 0007.
 - **1.7 Manutenção: concluído.** A Equipe e a Coordenação registram uma manutenção numa máquina (`POST /equipamentos/{id}/manutencoes`), que cancela toda reserva ativa que cruze o intervalo (`CanceladaPorManutencao`, inclusive a em andamento e as das duas finalidades) e bloqueia reservas novas. Uma manutenção não se sobrepõe a outra, e a Equipe pode encerrá-la antes do fim. A manutenção aparece na agenda (`manutencoes`), na consulta de máquinas livres, na regra de conflito do `POST /reservas` e na trava "manutenção não se desmarca". Com isso a API está completa. As decisões estão no ADR 0008.
-- 1.8 a 1.10: Blazor e deploy.
+- **1.8 Blazor, parte 1: concluído.** A interface em Blazor WebAssembly: login, agenda semanal por máquina com as reservas e as manutenções, reservar pela agenda (os 409 viram explicação: a manutenção que fecha o horário, a máquina livre com um botão e, para a Equipe, o motivo da desmarcação), minhas reservas e cancelar, no visual "Bancada". A API ganhou CORS e o campo `minha` na agenda. As decisões estão no ADR 0009.
+- 1.9 e 1.10: telas da Equipe e da Coordenação, e o deploy (ver os próximos passos).
+
+### Telas
+
+![A agenda da Impressora FDM 1 vista pela Ana: a reserva dela no sábado, uma manutenção "Troca do bico" com a fita zebrada no domingo e, no painel, um 409 explicado com os botões das máquinas livres](docs/imagens/agenda-1.8.png)
+
+A captura mostra a agenda da Impressora FDM 1 vista pela Ana: a reserva dela no sábado, uma manutenção "Troca do bico" no domingo (com a fita zebrada) e o 409 explicado no painel, com os botões das máquinas livres. Os horários aparecem sempre no fuso de São Paulo, qualquer que seja o fuso do navegador.
+
+- **Login** (`/login`): e-mail e senha; o erro não diz qual dos dois está errado, e a tela avisa "Sua sessão expirou. Entre de novo." quando o token vence. A sessão fica no `sessionStorage` e acaba com a aba.
+- **Agenda** (`/agenda`): a semana de segunda a domingo de uma máquina, com "Sua reserva", "Ocupada", "Demanda do parque" e "Manutenção" (com o motivo). A máquina e a semana ficam na URL, então o link é compartilhável. Clicar numa hora vazia preenche o formulário de reserva ao lado. No celular, um dia por vez.
+- **Minhas reservas** (`/minhas-reservas`): "Próximas" e "Histórico", com o motivo e o autor de um cancelamento da Equipe ou da manutenção, e o botão "Cancelar" (com confirmação) nas que ainda não começaram.
 
 ## Como rodar
 
@@ -34,6 +45,15 @@ docker compose up --build
 - Saúde da API: <http://localhost:5080/saude> (200 `Healthy`, ou 503 se o banco cair)
 - Documentação interativa: <http://localhost:5080/scalar> (o OpenAPI fica em `/openapi/v1.json`)
 - PostgreSQL no host: porta `5433` (a `5432` fica livre para outro banco)
+
+**A interface (Blazor).** O Compose sobe o banco e a API; o Web roda à parte, na sua porta fixa:
+
+```bash
+docker compose up --build
+dotnet run --project src/ReservaMakerspace.Web   # em outro terminal
+```
+
+Abra <http://localhost:5180> e entre com uma das pessoas de exemplo (`aluna@makerspace.example`, `bolsista@makerspace.example` ou `coordenadora@makerspace.example`), com a senha de `EXEMPLO_SENHA` do seu `.env`. A URL da API (`http://localhost:5080/`) vem de `wwwroot/appsettings.Development.json` do Web. A API só aceita chamadas do navegador vindas da origem permitida: no Compose, `Cors__Origens__0` (`http://localhost:5180`), e fora dele, `Cors:Origens` na configuração. Sem nenhuma origem configurada, o CORS fica desligado.
 
 Sem a senha do banco ou sem a chave no `.env`, o Compose para com "Defina POSTGRES_PASSWORD no .env" ou "Defina JWT_CHAVE no .env". Sem `COORDENACAO_EMAIL` e `COORDENACAO_SENHA`, a API sobe sem Coordenação (e avisa no log): ninguém consegue definir papéis.
 
@@ -114,7 +134,7 @@ Rotas de disponibilidade e agenda (qualquer pessoa logada):
 | `GET /disponibilidade?tipoId=&inicio=&fim=` | As máquinas **ativas** do tipo sem reserva nem manutenção ativa que cruze `[inicio, fim)`, em ordem de nome, no formato do `GET /equipamentos`. Sem nenhuma livre, a lista vem vazia. Sem limite de janela. `tipoId` que não existe, 400 |
 | `GET /equipamentos/{id}/agenda?de=&ate=` | `{ equipamentoId, equipamentoNome, de, ate, reservas, manutencoes }`: as reservas e as manutenções ativas que cruzam `[de, ate)` (inclusive a que começou antes e a que acaba depois), em ordem de início. Janela de até 31 dias (exatamente 31 passa; 1 segundo a mais, 400). Máquina inexistente, 404; máquina inativa tem agenda |
 
-Os três parâmetros de cada rota são obrigatórios e os horários exigem o fuso, como no corpo (na URL, o `+` vira espaço: use `Z`, `-03:00` ou `%2B03:00`). Cada reserva da agenda traz `inicio`, `fim` e `finalidade`; a Equipe e a Coordenação veem também `reservaId`, `operadorNome` e `solicitante`. O Usuário vê esses três só nas reservas dele (nas dos outros eles nem aparecem no JSON), e assim a tela marca "sua reserva" sem expor ninguém. A lista `conflitos` dos 409 tem a mesma forma.
+Os três parâmetros de cada rota são obrigatórios e os horários exigem o fuso, como no corpo (na URL, o `+` vira espaço: use `Z`, `-03:00` ou `%2B03:00`). Cada reserva da agenda traz `inicio`, `fim` e `finalidade`; a Equipe e a Coordenação veem também `reservaId`, `operadorNome` e `solicitante`. O Usuário vê esses três só nas reservas dele (nas dos outros eles nem aparecem no JSON), e assim a tela marca "sua reserva" sem expor ninguém. A lista `conflitos` dos 409 tem a mesma forma. Toda reserva da agenda e da lista `conflitos` traz também `minha` (`true` só nas reservas de quem pede, inclusive para a Equipe, que vê o `reservaId` de todas): é com ele que a tela pinta "Sua reserva" sem um segundo pedido. Para o navegador, a API responde CORS só às origens de `Cors:Origens` (o *preflight* não leva token, então o CORS vem antes da autenticação).
 
 Rotas de manutenção (todas da Equipe e da Coordenação):
 
@@ -133,7 +153,7 @@ A manutenção cancela, na mesma transação do registro, as reservas ativas da 
 2. alguma pessoal começa em até 24 h (o limite é estrito: só se desmarca quem começa em *mais* de 24 h; uma reserva em andamento também recusa);
 3. outra máquina ativa do tipo está livre no intervalo inteiro: o 409 cita a máquina e a lista em `maquinasLivres`.
 
-Passando as três, as pessoais viram `CanceladaPelaEquipe` (com o motivo, quem desmarcou e quando) e a demanda é criada, tudo na mesma transação. O dono vê o cancelamento e o motivo em `GET /me/reservas`. Se o dono cancelou no meio do caminho, a demanda sai do mesmo jeito e o cancelamento dele fica como está. A ordem dos códigos do `POST /reservas` não muda: 400, 403, 422 e 409.
+Cada conflito dessa lista traz o campo `minha`, como na agenda. Passando as três, as pessoais viram `CanceladaPelaEquipe` (com o motivo, quem desmarcou e quando) e a demanda é criada, tudo na mesma transação. O dono vê o cancelamento e o motivo em `GET /me/reservas`. Se o dono cancelou no meio do caminho, a demanda sai do mesmo jeito e o cancelamento dele fica como está. A ordem dos códigos do `POST /reservas` não muda: 400, 403, 422 e 409.
 
 ## Como testar
 
@@ -141,13 +161,13 @@ Passando as três, as pessoais viram `CanceladaPelaEquipe` (com o motivo, quem d
 dotnet test
 ```
 
-Com o Docker aberto: os testes de integração sobem um PostgreSQL 17 real em container (Testcontainers). Os testes de unidade não usam Docker.
+Com o Docker aberto: os testes de integração sobem um PostgreSQL 17 real em container (Testcontainers). Os testes de unidade e os do Web não usam Docker. São 562 testes: 82 de unidade, 327 de integração e 153 do Web. O projeto `Testes.Web` usa bUnit para os componentes (com um `HttpMessageHandler` falso e um relógio falso) e testes comuns para o fuso e o formatador em português; roda junto no `dotnet test`. A conferência no navegador (login, agenda, os 409, cancelar e o celular a 375 px) foi feita à parte, contra um PostgreSQL descartável.
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
-    Web["Blazor WebAssembly<br/>(incremento 1.8)"] -->|HTTP + JWT| Api
+    Web["ReservaMakerspace.Web<br/>(Blazor WebAssembly)"] -->|HTTP + JWT| Api
     Web -.-> Contratos["ReservaMakerspace.Contratos<br/>(DTOs)"]
     subgraph Api["ReservaMakerspace.Api"]
         Controllers --> Dominio["ReservaMakerspace.Dominio<br/>(regras puras)"]
@@ -160,8 +180,10 @@ flowchart LR
 
 - `Dominio` guarda as regras (hoje, o `Intervalo` semiaberto, o `Papel`, o tipo de equipamento, a máquina, o treinamento com a validade e a revogação e a reserva com as regras da criação e o cancelamento, e as travas da desmarcação) sem depender de banco nem de web, e por isso tem testes de unidade rápidos, sem Docker.
 - `Contratos` guarda os DTOs de pedido e resposta, compartilhados com o Blazor. Referencia só o `Dominio`.
+- `Web` é o Blazor WebAssembly *standalone*: só arquivos estáticos, que falam com a API por HTTP e JWT e usam os DTOs de `Contratos`. Guarda a sessão no `sessionStorage`, mostra os horários no fuso de São Paulo e tem CSS próprio.
 - `Api` expõe as rotas, autentica (Identity e JWT), aplica as migrations na subida e responde os erros em ProblemDetails, com títulos em português.
 - `Testes.Integracao` sobe a API inteira (`WebApplicationFactory`) contra um PostgreSQL real em container.
+- `Testes.Web` testa o Web: bUnit para os componentes e testes comuns para o fuso e o formatador. Não precisa de Docker nem de navegador.
 
 ## Decisões
 
@@ -173,6 +195,7 @@ flowchart LR
 - [0006. Concorrência nas reservas](docs/decisoes/0006-concorrencia-nas-reservas.md)
 - [0007. Desmarcação na criação da reserva](docs/decisoes/0007-desmarcacao-na-criacao-da-reserva.md)
 - [0008. Manutenção e a trava da máquina](docs/decisoes/0008-manutencao-e-a-trava-da-maquina.md)
+- [0009. Blazor standalone e a sessão](docs/decisoes/0009-blazor-standalone-e-a-sessao.md)
 
 ## Roteiro de entrevista
 
@@ -206,12 +229,16 @@ flowchart LR
 - **Por que há restrição de exclusão entre duas manutenções, e não entre uma reserva e uma manutenção?** Uma restrição de exclusão só enxerga uma tabela, e a reserva e a manutenção moram em tabelas diferentes. Entre manutenções, a restrição (`EXCLUDE USING gist`, só nas ativas) é a garantia final, no mesmo molde das reservas, e um teste a viola por SQL direto. Entre reserva e manutenção só a trava da máquina garante, e isso está dito como o ponto fraco no ADR. As alternativas (a manutenção como uma linha de `reservas` com outra finalidade, ou um *trigger*) misturariam dois conceitos ou teriam a mesma corrida.
 - **O que acontece com a reserva em andamento quando a máquina é parada?** É cancelada também (`CanceladaPorManutencao`). A máquina quebrou, e manter a reserva ativa deixaria a agenda dizendo que alguém a está usando. O dono vê o cancelamento, com o motivo e quem registrou, em `GET /me/reservas`; não há aviso por e-mail. Quem registra "agora" não manda o `inicio`: o servidor usa o relógio dele, porque o horário do navegador chegaria alguns milissegundos no passado e seria recusado.
 - **Como o encerramento decide entre encurtar e cancelar?** Pelo relógio, no domínio: se a manutenção está em andamento, o fim passa a ser o agora e ela continua ativa; se ainda não começou, fica cancelada. A que começa exatamente agora conta como "não começou", porque mudar o fim para o agora deixaria o intervalo vazio e violaria o `CHECK (fim > inicio)`. Já acabou ou já cancelada dá 409. Os testes usam o `FakeTimeProvider` nas bordas: no início, um segundo depois dele, um segundo antes do fim e no fim.
+- **Por que Blazor WebAssembly *standalone* e não Blazor Server?** O Server depende de uma conexão sempre aberta com um servidor, e a API dorme no plano gratuito do Render. No WebAssembly, a tela é só arquivo estático (Cloudflare Pages) e só as chamadas precisam acordar a API. O preço é o CORS: o navegador só deixa o Web chamar a API se ela permitir a origem. Ele é ligado só quando há origens configuradas, e vem antes da autenticação, porque o *preflight* não leva token e toda rota exige login (ver o ADR 0009).
+- **Por que `sessionStorage` e não `localStorage`?** O computador do laboratório é compartilhado. Com `localStorage`, quem fechasse a aba deixaria a sessão aberta por até 60 min, e a próxima pessoa reservaria em nome dela. O `sessionStorage` acaba com a aba; o custo é entrar de novo em cada aba nova. O risco que sobra é o de todo token acessível ao JavaScript: o Razor codifica a saída e o app não usa `MarkupString`. O usuário e o papel vêm da resposta de login, sem decodificar o JWT, porque quem valida o token é a API.
+- **Como a tela mostra o horário de São Paulo com a API em UTC?** A API grava e devolve UTC. A classe `Horarios` converte de e para `America/Sao_Paulo` e calcula o início da semana (segunda 00:00 em São Paulo), o `de`/`ate` do pedido e o corte por dia (uma reserva das 22h às 2h vira dois blocos). Os nomes de dias e meses saem de um formatador em português feito à mão, sem a cultura do navegador, e o "agora" vem de um `TimeProvider`. Por isso os testes não dependem do fuso nem da cultura da máquina: a revisão rodou os do Web num Linux com `TZ=Asia/Tokyo` e passaram.
+- **Como um 409 vira uma sugestão na tela?** Todo erro da API passa por um leitor único de `ProblemDetails`. Um 409 com `manutencoes` vira "A Impressora FDM 3 está em manutenção das 13:00 às 16:00 (Troca do bico).". Com `maquinasLivres`, cada máquina vira um botão que repete o mesmo pedido nela e abre a agenda dela. Para a Equipe, numa demanda do parque que só cruza reservas pessoais, aparece o campo do motivo, e "Desmarcar e reservar" reenvia o pedido com `motivoDesmarcacao`.
+- **Como o aviso "Sua sessão expirou" deixou de se perder?** Duas navegações disputavam: o manipulador de HTTP (no 401) e o redirecionamento das páginas protegidas, e a última ganhava, sem o aviso. Agora o motivo do fim da sessão (`Expirou` ou `Saiu`) é gravado num lugar só, o `ServicoDeSessao`, e um único componente leva ao login lendo esse motivo. A revisão independente achou o problema, junto com o vencimento pelo relógio (o token descartado antes do pedido, e a API respondendo 401 sem o app saber que era expiração).
 
 ## Próximos passos
 
-- 1.8: a agenda semanal em Blazor, que mostra as manutenções e usa a lista `manutencoes` dos 409 para explicar por que o horário está fechado.
-- 1.9: as telas da Equipe para registrar, listar e encerrar manutenções, inclusive "parar a máquina agora".
-- 1.10: limite de tentativas de login (*rate limiter* por IP), junto do deploy.
+- 1.9: as telas da Equipe (todas as reservas, treinamentos e manutenções, inclusive "parar a máquina agora") e da Coordenação (tipos, máquinas e papéis).
+- 1.10: o deploy (o Web no Cloudflare Pages e a API no Render), com a origem pública no CORS, as contas de demonstração na tela de login, o cadastro público e o limite de tentativas de login (*rate limiter* por IP).
 
 ## Como foi feito
 
