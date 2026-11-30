@@ -28,6 +28,38 @@ public class UsuariosTests(FabricaDaApi fabrica)
     }
 
     [Fact]
+    public async Task Equipe_lista_as_pessoas_com_nome_email_e_papel()
+    {
+        var ana = await fabrica.Contas.CriarAsync(Papel.Usuario);
+        var equipe = await fabrica.Contas.CriarAsync(Papel.Equipe);
+        using var cliente = fabrica.Contas.ClienteCom(equipe.Token);
+
+        var resposta = await cliente.GetAsync("/usuarios", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        var lista = await Json.LerAsync<List<UsuarioResposta>>(resposta);
+        Assert.Contains(lista, u => u.Id == ana.Id && u.Papel == Papel.Usuario && !string.IsNullOrEmpty(u.Email));
+        Assert.Contains(lista, u => u.Id == equipe.Id && u.Papel == Papel.Equipe);
+    }
+
+    [Fact]
+    public async Task Equipe_nao_define_o_papel_de_ninguem()
+    {
+        var alvo = await fabrica.Contas.CriarAsync(Papel.Usuario);
+        var equipe = await fabrica.Contas.CriarAsync(Papel.Equipe);
+        using var cliente = fabrica.Contas.ClienteCom(equipe.Token);
+
+        var resposta = await cliente.PutAsJsonAsync(
+            $"/usuarios/{alvo.Id}/papel", new { papel = "Coordenacao" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, resposta.StatusCode);
+        using var comoAlvo = fabrica.Contas.ClienteCom(alvo.Token);
+        var eu = await Json.LerAsync<UsuarioResposta>(
+            await comoAlvo.GetAsync("/me", TestContext.Current.CancellationToken));
+        Assert.Equal(Papel.Usuario, eu.Papel);
+    }
+
+    [Fact]
     public async Task Coordenacao_define_o_papel_de_outra_pessoa()
     {
         var alvo = await fabrica.Contas.CriarAsync(Papel.Usuario);

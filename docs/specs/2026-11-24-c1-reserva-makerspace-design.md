@@ -105,7 +105,7 @@ O cadastro público cria um Usuário. A primeira Coordenação nasce de variáve
 **Rotas (resumo):**
 - `GET /saude` (público; 200 ou 503 conforme o banco);
 - `POST /auth/cadastro`, `POST /auth/login`, `GET /me`;
-- `GET /usuarios` e `PUT /usuarios/{id}/papel` (Coordenação);
+- `GET /usuarios` (Equipe, desde o 1.9) e `PUT /usuarios/{id}/papel` (Coordenação);
 - `GET /tipos-de-equipamento` e `GET /equipamentos` (autenticado), com `POST` e `PUT` só para a Coordenação;
 - `GET /equipamentos/{id}/agenda?de=&ate=` (reservas ativas e manutenções, janela de até 31 dias; nomes dos operadores só para a Equipe);
 - `GET /disponibilidade?tipoId=&inicio=&fim=` (máquinas do tipo livres no intervalo);
