@@ -34,6 +34,19 @@ public class LoginTests : ContextoDoWeb
     }
 
     [Fact]
+    public void A_tela_tem_um_unico_h1_Entrar_e_a_frase_do_tapete_num_paragrafo()
+    {
+        var tela = Abrir();
+
+        Assert.Equal("Entrar", Assert.Single(tela.FindAll("h1")).TextContent);
+        Assert.Contains(
+            tela.FindAll("p"), p => p.TextContent == "As máquinas do makerspace, na hora certa.");
+        // Os três pontos do tapete e a régua decorativa.
+        Assert.Equal(3, tela.FindAll(".login-tapete li").Count);
+        Assert.Equal("true", tela.Find(".regua").GetAttribute("aria-hidden"));
+    }
+
+    [Fact]
     public void Campos_vazios_mostram_as_mensagens_dos_Contratos_e_nao_chamam_a_API()
     {
         var tela = Abrir();
@@ -96,18 +109,20 @@ public class LoginTests : ContextoDoWeb
     }
 
     [Fact]
-    public void Login_certo_manda_o_pedido_sem_Authorization_guarda_a_resposta_inteira_e_abre_a_agenda()
+    public void Login_certo_manda_o_pedido_sem_Authorization_guarda_a_resposta_inteira_e_abre_o_painel()
     {
         // Mesmo com uma sessão antiga no armazenamento, o login não leva o token dela.
         ComSessao(NovaResposta(nome: "Sessão antiga"));
         var resposta = NovaResposta(Papel.Equipe, "Beto Equipe");
         Api.Responder = _ => Task.FromResult(ManipuladorFalso.Json(HttpStatusCode.OK, resposta));
+        // O destino depois do login é o painel ("/", plano do 1.10, decisão 5); parte de "/login" para o teste enxergar a mudança.
+        Navegacao.NavigateTo("/login");
         var tela = Abrir();
         Preencher(tela, "beto@teste.example", "uma-senha-bem-longa");
 
         tela.Find("form").Submit();
 
-        tela.WaitForAssertion(() => Assert.Equal("/agenda", Caminho));
+        tela.WaitForAssertion(() => Assert.Equal("/", Caminho));
         var pedido = Assert.Single(Api.Pedidos);
         Assert.Equal(HttpMethod.Post, pedido.Metodo);
         Assert.Equal("/auth/login", pedido.Caminho);

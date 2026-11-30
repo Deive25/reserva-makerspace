@@ -403,3 +403,46 @@ textarea.invalid {
         width: 100%;
     }
 }
+
+/* A marca (o ícone, o nome e a linha "Itec Park"): usada no cabeçalho do tapete e na metade verde do login. */
+
+.marca {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+/* O ícone: o quadrado amarelo do 1.8 com um ponto laranja no meio. */
+.marca-icone {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border: 3px solid var(--amarelo);
+    display: grid;
+    place-items: center;
+}
+
+.marca-icone::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    background: var(--acento);
+}
+
+.marca-nome {
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: -0.01em;
+}
+
+.marca-lugar {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--tapete-texto2);
+}
+

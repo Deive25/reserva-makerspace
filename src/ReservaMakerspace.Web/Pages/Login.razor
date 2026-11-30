@@ -4,38 +4,64 @@
 @inject ServicoDeSessao Sessao
 @inject NavigationManager Navegacao
 
+@layout LayoutDoLogin
+
 <PageTitle>Entrar · Reserva Makerspace</PageTitle>
 
-<section class="entrar">
-    <h1>Entrar</h1>
-
-    @if (Motivo == ManipuladorDaSessao.MotivoSessaoExpirada)
-    {
-        <p class="alerta-aviso" role="status">Sua sessão expirou. Entre de novo.</p>
-    }
-
-    <EditForm Model="_pedido" OnValidSubmit="EntrarAsync" novalidate>
-        <DataAnnotationsValidator />
-
-        <div class="campo">
-            <label for="email">E-mail</label>
-            <InputText id="email" @bind-Value="_pedido.Email" autocomplete="username" inputmode="email" />
-            <ValidationMessage For="() => _pedido.Email" />
+@* A tela de entrada em duas metades (plano do 1.10, decisão 5): o tapete com a marca à esquerda e o formulário à direita. *@
+<div class="login">
+    <div class="login-tapete">
+        <div class="marca">
+            <span class="marca-icone" aria-hidden="true"></span>
+            <span class="marca-nome">Reserva Makerspace<span class="marca-lugar">Itec Park</span></span>
         </div>
-        <div class="campo">
-            <label for="senha">Senha</label>
-            <InputText id="senha" type="password" @bind-Value="_pedido.Senha" autocomplete="current-password" />
-            <ValidationMessage For="() => _pedido.Senha" />
+        <div class="apresentacao">
+            <p class="frase">As máquinas do makerspace, na hora certa.</p>
+            <p class="apoio">Reserve a cortadora a laser e as impressoras 3D, veja a agenda da semana e acompanhe os seus treinamentos.</p>
+            <ul>
+                <li>Agenda semanal de cada máquina</li>
+                <li>Reservas com o treinamento conferido na hora</li>
+                <li>Manutenções que mostram o motivo a quem tinha reserva</li>
+            </ul>
         </div>
+        <span class="pe">Horários de São Paulo</span>
+        <span class="regua" aria-hidden="true"></span>
+    </div>
 
-        @if (_erro is not null)
-        {
-            <p class="alerta alerta-erro" role="alert">@_erro</p>
-        }
+    <section class="login-form">
+        <div class="cartao entrar">
+            <h1>Entrar</h1>
+            <p class="sub">Use o e-mail e a senha da sua conta.</p>
 
-        <button type="submit" class="botao" disabled="@_enviando">@(_enviando ? "Entrando…" : "Entrar")</button>
-    </EditForm>
-</section>
+            @if (Motivo == ManipuladorDaSessao.MotivoSessaoExpirada)
+            {
+                <p class="alerta-aviso" role="status">Sua sessão expirou. Entre de novo.</p>
+            }
+
+            <EditForm Model="_pedido" OnValidSubmit="EntrarAsync" novalidate>
+                <DataAnnotationsValidator />
+
+                <div class="campo">
+                    <label for="email">E-mail</label>
+                    <InputText id="email" @bind-Value="_pedido.Email" autocomplete="username" inputmode="email" />
+                    <ValidationMessage For="() => _pedido.Email" />
+                </div>
+                <div class="campo">
+                    <label for="senha">Senha</label>
+                    <InputText id="senha" type="password" @bind-Value="_pedido.Senha" autocomplete="current-password" />
+                    <ValidationMessage For="() => _pedido.Senha" />
+                </div>
+
+                @if (_erro is not null)
+                {
+                    <p class="alerta alerta-erro" role="alert">@_erro</p>
+                }
+
+                <button type="submit" class="botao" disabled="@_enviando">@(_enviando ? "Entrando…" : "Entrar")</button>
+            </EditForm>
+        </div>
+    </section>
+</div>
 
 @code {
     private readonly PedidoDeLogin _pedido = new();
@@ -68,7 +94,8 @@
 
             var login = await resposta.Content.ReadFromJsonAsync<RespostaDeLogin>(OpcoesDeJson.Padrao);
             await Sessao.EntrarAsync(login!);
-            Navegacao.NavigateTo("agenda");
+            // O destino é o painel, na raiz (plano do 1.10, decisão 5).
+            Navegacao.NavigateTo("");
         }
         catch (HttpRequestException)
         {

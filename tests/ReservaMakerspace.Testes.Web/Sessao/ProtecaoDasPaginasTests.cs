@@ -36,7 +36,7 @@ public class ProtecaoDasPaginasTests : ContextoDoWeb
     }
 
     [Fact]
-    public void Depois_do_login_a_agenda_abre_com_o_cabecalho_do_usuario()
+    public void Depois_do_login_a_pagina_abre_com_o_cabecalho_do_usuario()
     {
         Api.Responder = _ => Task.FromResult(ManipuladorFalso.Json(HttpStatusCode.OK, NovaResposta(nome: "Ana Aluna")));
         var app = Abrir("/agenda");
@@ -46,10 +46,11 @@ public class ProtecaoDasPaginasTests : ContextoDoWeb
         app.Find("#senha").Change("uma-senha-bem-longa");
         app.Find("form").Submit();
 
+        // Nesta etapa a raiz ainda leva à agenda; o painel entra na Tarefa 3.
         app.WaitForAssertion(() => Assert.Equal("/agenda", Caminho));
         app.WaitForAssertion(() => Assert.Equal("Agenda", app.Find("h1").TextContent));
         Assert.Contains("Ana Aluna", app.Find(".usuario").TextContent);
-        Assert.Equal(["Agenda", "Minhas reservas"], app.FindAll(".nav a").Select(a => a.TextContent));
+        Assert.Equal(["Início", "Agenda", "Minhas reservas"], app.FindAll(".nav a").Select(a => a.TextContent));
     }
 
     [Fact]

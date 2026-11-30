@@ -373,7 +373,7 @@ public class ReservasTests : ContextoDaAgenda
         Assert.Equal("agenda", app.Find("main a").GetAttribute("href"));
         Assert.Empty(app.FindAll(".abas"));
         Assert.Empty(Api.Pedidos);
-        Assert.Equal(["Agenda", "Minhas reservas"], app.FindAll(".nav a").Select(a => a.TextContent));
+        Assert.Equal(["Início", "Agenda", "Minhas reservas"], app.FindAll(".nav a").Select(a => a.TextContent));
     }
 
     [Theory]
