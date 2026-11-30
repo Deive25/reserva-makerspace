@@ -1,0 +1,28 @@
+.filtro {
+    max-width: 24rem;
+    margin-bottom: 1rem;
+}
+
+.pessoas {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-width: 40rem;
+}
+
+.vazio {
+    color: var(--texto2);
+}
+
+.alerta {
+    max-width: 40rem;
+    margin-bottom: 0.8rem;
+}
+
+.alerta-sucesso {
+    max-width: 40rem;
+    margin: 0 0 0.8rem;
+}

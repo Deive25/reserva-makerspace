@@ -1,0 +1,82 @@
+.item {
+    list-style: none;
+    background: var(--superficie);
+    border: 1px solid var(--linha);
+    border-radius: var(--raio);
+    padding: 0.7rem 0.8rem;
+}
+
+.quem {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.3rem 0.8rem;
+}
+
+.nome {
+    display: block;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.email {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--texto2);
+    overflow-wrap: anywhere;
+}
+
+.chip {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 1px 0.55rem;
+    border-radius: 999px;
+}
+
+.chip.ativa {
+    background: var(--minha);
+    color: var(--minha-texto);
+}
+
+.chip.neutra {
+    background: var(--outra);
+    color: var(--outra-texto);
+}
+
+.troca {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 0.8rem;
+    margin-top: 0.6rem;
+}
+
+.campo {
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+
+.confirmacao {
+    margin-top: 0.6rem;
+}
+
+.confirmacao p {
+    margin: 0 0 0.5rem;
+    font-size: 0.9rem;
+}
+
+.confirmacao .botao {
+    margin-right: 0.4rem;
+}
+
+/* Só para quem usa leitor de tela: o seletor de cada linha ganha um nome único sem repetir o nome na tela. */
+.so-leitor {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
