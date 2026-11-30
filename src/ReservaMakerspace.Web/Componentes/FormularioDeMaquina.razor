@@ -1,0 +1,204 @@
+@using System.ComponentModel.DataAnnotations
+@using System.Net
+@inject HttpClient Http
+
+@* Cria ou altera uma máquina (plano do 1.9, decisão 7). O PUT manda nome, tipo e "Ativa" (um PUT só para renomear não reativa), e
+   a alteração começa com os valores atuais. Desativar ou trocar o tipo com reservas que ainda não acabaram dá 409 com a lista
+   dessas reservas: ela aparece aqui, com o caminho das manutenções. *@
+<section class="painel" aria-labelledby="titulo-maquina">
+    <h2 id="titulo-maquina">@(Maquina is null ? "Nova máquina" : "Alterar a máquina")</h2>
+
+    <EditForm Model="_modelo" OnValidSubmit="EnviarAsync" novalidate>
+        <DataAnnotationsValidator />
+
+        <div class="campo">
+            <label for="maquina-nome">Nome</label>
+            <InputText id="maquina-nome" @bind-Value="_modelo.Nome" />
+            <ValidationMessage For="() => _modelo.Nome" />
+            @Erro("nome")
+            @if (_problema is { Status: HttpStatusCode.Conflict } && !TemConflitos)
+            {
+                <p class="validation-message">@_problema.Mensagem</p>
+            }
+        </div>
+
+        <div class="campo">
+            <label for="maquina-tipo">Tipo</label>
+            <select id="maquina-tipo" @onchange="AoMudarTipo">
+                <option value="" selected="@(_modelo.TipoId is null)">Escolha o tipo</option>
+                @foreach (var tipo in Tipos)
+                {
+                    <option value="@tipo.Id" selected="@(tipo.Id == _modelo.TipoId)">@tipo.Nome</option>
+                }
+            </select>
+            <ValidationMessage For="() => _modelo.TipoId" />
+            @Erro("tipoId")
+        </div>
+
+        <div class="campo opcao">
+            <input id="maquina-ativa" type="checkbox" checked="@_modelo.Ativo" @onchange="AoMudarAtivo" />
+            <label for="maquina-ativa">Ativa</label>
+        </div>
+        @Erro("ativo")
+
+        @foreach (var erro in ErrosSemCampo())
+        {
+            <p class="validation-message" role="alert">@erro</p>
+        }
+
+        @if (TemConflitos)
+        {
+            <div class="alerta alerta-erro" role="alert">
+                <p>@_problema!.Mensagem</p>
+                <ul class="conflitos">
+                    @foreach (var conflito in _problema.Conflitos!)
+                    {
+                        <li>
+                            <span>@FormatadorEmPortugues.Periodo(Horarios.ParaSaoPaulo(conflito.Inicio), Horarios.ParaSaoPaulo(conflito.Fim))</span>
+                            @if (!string.IsNullOrWhiteSpace(conflito.OperadorNome))
+                            {
+                                <span> · @conflito.OperadorNome</span>
+                            }
+                            <span> · @(conflito.Finalidade == FinalidadeDaReserva.DemandaDoParque ? "Demanda do parque" : "Projeto pessoal")</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <p class="aviso">
+                Para tirar a máquina de uso agora, registre uma manutenção.
+                <a href="manutencoes?maquina=@Maquina!.Id">Ir para as manutenções desta máquina</a>
+            </p>
+        }
+
+        @if (_semConexao)
+        {
+            <p class="alerta alerta-erro" role="alert">@ProblemaDaApi.SemConexao</p>
+        }
+
+        @if (_problema is not null && MostrarAlerta)
+        {
+            <p class="alerta alerta-erro" role="alert">@_problema.Mensagem</p>
+        }
+
+        <button type="submit" class="botao" disabled="@_enviando">@(_enviando ? "Enviando…" : "Salvar")</button>
+        <button type="button" class="botao botao-secundario" disabled="@_enviando" @onclick="() => AoCancelar.InvokeAsync()">Cancelar</button>
+    </EditForm>
+</section>
+
+@code {
+    public sealed class ModeloDaMaquina
+    {
+        // As mensagens são as mesmas do PedidoDeEquipamento dos Contratos.
+        [Required(ErrorMessage = "Informe o nome.")]
+        [StringLength(100, ErrorMessage = "O nome pode ter até 100 caracteres.")]
+        public string Nome { get; set; } = "";
+
+        [Required(ErrorMessage = "Informe o tipo de equipamento.")]
+        public Guid? TipoId { get; set; }
+
+        /// <summary>Uma máquina nova começa ativa, mas pode nascer inativa.</summary>
+        public bool Ativo { get; set; } = true;
+    }
+
+    private static readonly string[] CamposDoFormulario = ["nome", "tipoId", "ativo"];
+
+    private readonly ModeloDaMaquina _modelo = new();
+    private ProblemaDaApi? _problema;
+    private bool _semConexao;
+    private bool _enviando;
+
+    /// <summary>A máquina a alterar; <c>null</c> cria uma máquina nova.</summary>
+    [Parameter] public EquipamentoResposta? Maquina { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<TipoDeEquipamentoResposta> Tipos { get; set; } = [];
+
+    /// <summary>Gravou (201 ou 200): leva a frase de sucesso, e a página fecha o formulário e recarrega o catálogo.</summary>
+    [Parameter] public EventCallback<string> AoSalvar { get; set; }
+
+    [Parameter] public EventCallback AoCancelar { get; set; }
+
+    /// <summary>Há um pedido no ar (ou acabou): a página desliga os botões que abririam outro formulário.</summary>
+    [Parameter] public EventCallback<bool> AoOcupar { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Maquina is { } atual)
+        {
+            _modelo.Nome = atual.Nome;
+            _modelo.TipoId = atual.TipoId;
+            _modelo.Ativo = atual.Ativo;
+        }
+    }
+
+    /// <summary>O 409 com a lista de reservas (desativar ou trocar o tipo): o <c>detail</c>, as reservas e o caminho das manutenções.</summary>
+    private bool TemConflitos =>
+        Maquina is not null && _problema is { Status: HttpStatusCode.Conflict, Conflitos: { Count: > 0 } };
+
+    /// <summary>O 400 e o 409 têm lugar no formulário; o resto (404, 403, 500) vira um alerta.</summary>
+    private bool MostrarAlerta =>
+        _problema is not null
+        && _problema.Status != HttpStatusCode.Conflict
+        && (_problema.Status != HttpStatusCode.BadRequest || _problema.Erros.Count == 0);
+
+    private void AoMudarTipo(ChangeEventArgs evento) =>
+        _modelo.TipoId = Guid.TryParse(evento.Value?.ToString(), out var id) ? id : null;
+
+    private void AoMudarAtivo(ChangeEventArgs evento) => _modelo.Ativo = evento.Value is true;
+
+    private RenderFragment? Erro(string campo) => builder =>
+    {
+        if (_problema is { Status: HttpStatusCode.BadRequest } p && p.Erros.TryGetValue(campo, out var mensagens))
+        {
+            foreach (var mensagem in mensagens)
+            {
+                builder.OpenElement(0, "p");
+                builder.AddAttribute(1, "class", "validation-message");
+                builder.AddContent(2, mensagem);
+                builder.CloseElement();
+            }
+        }
+    };
+
+    /// <summary>Os erros do 400 de um campo que o formulário não mostra.</summary>
+    private IEnumerable<string> ErrosSemCampo() =>
+        _problema is { Status: HttpStatusCode.BadRequest } p
+            ? p.Erros.Where(e => !CamposDoFormulario.Contains(e.Key, StringComparer.OrdinalIgnoreCase)).SelectMany(e => e.Value)
+            : [];
+
+    private async Task EnviarAsync()
+    {
+        if (_enviando)
+        {
+            return; // O botão já fica desligado, mas o Enter no campo ainda envia o formulário: um pedido por vez.
+        }
+
+        _enviando = true;
+        _problema = null;
+        _semConexao = false;
+        await AoOcupar.InvokeAsync(true);
+        try
+        {
+            var nome = _modelo.Nome.Trim();
+            var corpo = new PedidoDeEquipamento { Nome = nome, TipoId = _modelo.TipoId, Ativo = _modelo.Ativo };
+            using var resposta = Maquina is { } atual
+                ? await Http.PutAsJsonAsync($"equipamentos/{atual.Id}", corpo, OpcoesDeJson.Padrao)
+                : await Http.PostAsJsonAsync("equipamentos", corpo, OpcoesDeJson.Padrao);
+            if (resposta.IsSuccessStatusCode)
+            {
+                await AoSalvar.InvokeAsync($"Máquina {nome} {(Maquina is null ? "criada" : "alterada")}.");
+                return;
+            }
+
+            _problema = await ProblemaDaApi.LerAsync(resposta);
+        }
+        catch (HttpRequestException)
+        {
+            _semConexao = true;
+        }
+        finally
+        {
+            _enviando = false;
+            await AoOcupar.InvokeAsync(false);
+        }
+    }
+}

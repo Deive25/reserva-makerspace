@@ -1,0 +1,64 @@
+.painel {
+    background: var(--superficie);
+    border: 1px solid var(--linha-forte);
+    border-radius: var(--raio);
+    padding: 0.8rem;
+    max-width: 40rem;
+    margin: 0.6rem 0 1rem;
+}
+
+.painel h2 {
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.8rem;
+}
+
+.campo {
+    margin-bottom: 0.6rem;
+}
+
+.opcao {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+}
+
+.opcao input {
+    width: auto;
+    margin: 0;
+}
+
+.opcao label {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 400;
+    color: var(--texto);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.aviso {
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
+}
+
+.alerta {
+    margin-bottom: 0.6rem;
+}
+
+.alerta p {
+    margin: 0 0 0.4rem;
+}
+
+.conflitos {
+    margin: 0;
+    padding-left: 1.2rem;
+    color: var(--texto);
+    overflow-wrap: anywhere;
+}
+
+.botao {
+    margin-right: 0.4rem;
+}

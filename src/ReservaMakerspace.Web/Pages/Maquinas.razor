@@ -1,0 +1,153 @@
+@page "/maquinas"
+@attribute [Authorize(Roles = Papeis.Coordenacao)]
+@using System.Text.Json
+@inject HttpClient Http
+
+<PageTitle>Máquinas · Reserva Makerspace</PageTitle>
+
+<h1>Máquinas</h1>
+
+@if (_erro is not null)
+{
+    <p class="alerta alerta-erro" role="alert">@_erro</p>
+    <button type="button" class="botao botao-secundario" @onclick="CarregarAsync">Tentar de novo</button>
+}
+else if (!_carregado)
+{
+    <p class="carregando" role="status">Carregando…</p>
+}
+else
+{
+    <div class="acoes">
+        <button type="button" class="botao" disabled="@_ocupado" @onclick="() => Abrir(new Aberto(true, null))">Novo tipo</button>
+        @if (_tipos.Count > 0)
+        {
+            <button type="button" class="botao" disabled="@_ocupado" @onclick="() => Abrir(new Aberto(false, null))">Nova máquina</button>
+        }
+    </div>
+
+    @if (_sucesso is not null)
+    {
+        <p class="alerta-sucesso" role="status">@_sucesso</p>
+    }
+
+    @if (_aberto == new Aberto(true, null))
+    {
+        <FormularioDeTipo AoSalvar="AoSalvarAsync" AoCancelar="Fechar" AoOcupar="AoOcupar" />
+    }
+    else if (_aberto == new Aberto(false, null))
+    {
+        <FormularioDeMaquina Tipos="_tipos" AoSalvar="AoSalvarAsync" AoCancelar="Fechar" AoOcupar="AoOcupar" />
+    }
+
+    @if (_tipos.Count == 0)
+    {
+        <p class="vazio">Ainda não há tipos cadastrados. Crie um tipo antes de cadastrar as máquinas.</p>
+    }
+    else
+    {
+        <ul class="tipos" aria-label="Tipos e máquinas">
+            @foreach (var tipo in _tipos)
+            {
+                <li class="tipo" @key="tipo.Id">
+                    <div class="cabecalho">
+                        <span class="tipo-nome">@tipo.Nome</span>
+                        <span class="duracao">Projeto pessoal: até @FormatadorEmPortugues.Duracao(tipo.DuracaoMaximaPessoalMinutos)</span>
+                        <button type="button" class="botao botao-secundario" disabled="@_ocupado" aria-label="@("Alterar o tipo " + tipo.Nome)"
+                                @onclick="() => Abrir(new Aberto(true, tipo.Id))">Alterar</button>
+                    </div>
+
+                    @if (_aberto == new Aberto(true, tipo.Id))
+                    {
+                        <FormularioDeTipo Tipo="tipo" AoSalvar="AoSalvarAsync" AoCancelar="Fechar" AoOcupar="AoOcupar" />
+                    }
+
+                    <ul class="maquinas" aria-label="Máquinas do tipo @tipo.Nome">
+                        @foreach (var maquina in _maquinas.Where(m => m.TipoId == tipo.Id))
+                        {
+                            <li class="maquina" @key="maquina.Id">
+                                <div class="cabecalho">
+                                    <span class="chip @(maquina.Ativo ? "ativa" : "neutra")">@(maquina.Ativo ? "ativa" : "inativa")</span>
+                                    <span class="maquina-nome">@maquina.Nome</span>
+                                    <button type="button" class="botao botao-secundario" disabled="@_ocupado" aria-label="@("Alterar a máquina " + maquina.Nome)"
+                                            @onclick="() => Abrir(new Aberto(false, maquina.Id))">Alterar</button>
+                                </div>
+
+                                @if (_aberto == new Aberto(false, maquina.Id))
+                                {
+                                    <FormularioDeMaquina Maquina="maquina" Tipos="_tipos" AoSalvar="AoSalvarAsync" AoCancelar="Fechar" AoOcupar="AoOcupar" />
+                                }
+                            </li>
+                        }
+                        @if (!_maquinas.Any(m => m.TipoId == tipo.Id))
+                        {
+                            <li class="vazio">Nenhuma máquina neste tipo.</li>
+                        }
+                    </ul>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    /// <summary>O formulário aberto: um tipo ou uma máquina, e o id dela (<c>null</c> é o formulário de criar). Só um de cada vez.</summary>
+    private sealed record Aberto(bool EhTipo, Guid? Id);
+
+    private List<TipoDeEquipamentoResposta> _tipos = [];
+    private List<EquipamentoResposta> _maquinas = [];
+    private bool _carregado;
+    private string? _erro;
+    private Aberto? _aberto;
+    private bool _ocupado;
+    private string? _sucesso;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        _erro = null;
+        try
+        {
+            var tipos = Http.GetAsync("tipos-de-equipamento");
+            var maquinas = Http.GetAsync("equipamentos");
+            using var respostaDosTipos = await tipos;
+            using var respostaDasMaquinas = await maquinas;
+            if (!respostaDosTipos.IsSuccessStatusCode || !respostaDasMaquinas.IsSuccessStatusCode)
+            {
+                _erro = "Não foi possível carregar as máquinas.";
+                return;
+            }
+
+            _tipos = await respostaDosTipos.Content.ReadFromJsonAsync<List<TipoDeEquipamentoResposta>>(OpcoesDeJson.Padrao) ?? [];
+            _maquinas = await respostaDasMaquinas.Content.ReadFromJsonAsync<List<EquipamentoResposta>>(OpcoesDeJson.Padrao) ?? [];
+            _carregado = true;
+        }
+        catch (HttpRequestException)
+        {
+            _erro = ProblemaDaApi.SemConexao;
+        }
+        catch (JsonException)
+        {
+            _erro = "Não foi possível carregar as máquinas.";
+        }
+    }
+
+    private void Abrir(Aberto formulario)
+    {
+        _sucesso = null;
+        _aberto = formulario;
+    }
+
+    private void Fechar() => _aberto = null;
+
+    private void AoOcupar(bool ocupado) => _ocupado = ocupado;
+
+    /// <summary>Gravou: mostra a frase, fecha o formulário e lê o catálogo de novo (o nome e a lista podem ter mudado).</summary>
+    private async Task AoSalvarAsync(string mensagem)
+    {
+        _sucesso = mensagem;
+        _aberto = null;
+        await CarregarAsync();
+    }
+}

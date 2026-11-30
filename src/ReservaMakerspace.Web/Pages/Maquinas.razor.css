@@ -1,0 +1,105 @@
+.acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+}
+
+.tipos,
+.maquinas {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.tipos {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    max-width: 40rem;
+}
+
+.tipo {
+    background: var(--superficie);
+    border: 1px solid var(--linha);
+    border-radius: var(--raio);
+    padding: 0.7rem 0.8rem;
+}
+
+.cabecalho {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.8rem;
+}
+
+.tipo-nome {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.duracao {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--texto2);
+}
+
+.cabecalho .botao {
+    margin-left: auto;
+}
+
+.maquinas {
+    margin-top: 0.6rem;
+    border-top: 1px solid var(--linha);
+}
+
+.maquina,
+.vazio {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--linha);
+}
+
+.maquina:last-child,
+.vazio:last-child {
+    border-bottom: 0;
+}
+
+.maquina-nome {
+    overflow-wrap: anywhere;
+}
+
+.vazio {
+    color: var(--texto2);
+}
+
+p.vazio {
+    max-width: 40rem;
+}
+
+.chip {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 1px 0.55rem;
+    border-radius: 999px;
+}
+
+.chip.ativa {
+    background: var(--minha);
+    color: var(--minha-texto);
+}
+
+.chip.neutra {
+    background: var(--outra);
+    color: var(--outra-texto);
+}
+
+.alerta {
+    max-width: 40rem;
+    margin-bottom: 0.8rem;
+}
+
+.alerta-sucesso {
+    max-width: 40rem;
+    margin: 0 0 0.8rem;
+}
