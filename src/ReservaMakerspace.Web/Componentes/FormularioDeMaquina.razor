@@ -5,7 +5,7 @@
 @* Cria ou altera uma máquina (plano do 1.9, decisão 7). O PUT manda nome, tipo e "Ativa" (um PUT só para renomear não reativa), e
    a alteração começa com os valores atuais. Desativar ou trocar o tipo com reservas que ainda não acabaram dá 409 com a lista
    dessas reservas: ela aparece aqui, com o caminho das manutenções. *@
-<section class="painel" aria-labelledby="titulo-maquina">
+<section class="painel cartao" aria-labelledby="titulo-maquina">
     <h2 id="titulo-maquina">@(Maquina is null ? "Nova máquina" : "Alterar a máquina")</h2>
 
     <EditForm Model="_modelo" OnValidSubmit="EnviarAsync" novalidate>

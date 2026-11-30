@@ -1,9 +1,46 @@
+/*
+ * A reserva como ficha (plano do 1.10, decisão 7): o horário numa coluna à esquerda, com fundo de papel e borda tracejada,
+ * e o resto à direita. É só CSS (grid): a marcação e o texto do horário ("Sáb 28/11, 09:00–13:00") continuam os mesmos.
+ */
 .item {
     list-style: none;
-    background: var(--superficie);
-    border: 1px solid var(--linha);
-    border-radius: var(--raio);
-    padding: 0.7rem 0.8rem;
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: start;
+    overflow: hidden;
+}
+
+.quando {
+    grid-column: 1;
+    grid-row: 1 / span 20;
+    align-self: stretch;
+    padding: 0.9rem 0.7rem;
+    background: var(--fundo);
+    border-right: 1px dashed var(--linha-forte);
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
+
+/* Tudo que não é o horário vai para a coluna da direita, uma linha embaixo da outra. */
+.item > :not(.quando) {
+    grid-column: 2;
+    margin-left: 1rem;
+    margin-right: 1rem;
+}
+
+.item > .chip,
+.item > .botao {
+    justify-self: start;
+}
+
+.item > .chip {
+    margin-top: 0.85rem;
+}
+
+.item > :not(.quando):last-child {
+    margin-bottom: 0.85rem;
 }
 
 .chip {
@@ -31,16 +68,18 @@
     color: var(--outra-texto);
 }
 
-.quando {
-    font-family: var(--mono);
-    font-weight: 600;
-}
-
 .maquina,
 .operador,
 .descricao {
     color: var(--texto2);
     font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+.maquina {
+    color: var(--texto);
+    font-weight: 600;
+    font-size: 1rem;
 }
 
 .motivo {
@@ -49,6 +88,7 @@
     border-left: 3px solid var(--erro);
     background: var(--fundo);
     font-size: 0.875rem;
+    overflow-wrap: anywhere;
 }
 
 .item > .botao,

@@ -207,6 +207,7 @@ button {
 
 .botao-leve:hover:not(:disabled) {
     background: var(--acento-claro);
+    color: var(--botao-hover);
 }
 
 /* Desligado: cinza com texto legível, nos três tipos de botão. */
@@ -300,8 +301,8 @@ button {
 }
 
 /*
- * A tela vazia: um quadro tracejado com um ícone (uma prancheta com um visto), só em CSS. O SVG vai embutido; o ":" do
- * "http://" do xmlns vai codificado (%3A), porque o xmlns é só um nome de espaço e o CSS não faz pedido a outro domínio.
+ * A tela vazia: um quadro tracejado com um ícone (uma prancheta com um visto), só em CSS. O SVG vai embutido; o ":" do endereço do xmlns
+ * vai codificado (%3A), porque o xmlns é só um nome de espaço e o CSS não faz pedido a outro domínio.
  * Na lista de máquinas de um tipo, o "li.vazio" continua uma linha discreta (a tela dele cuida disso).
  */
 p.vazio {

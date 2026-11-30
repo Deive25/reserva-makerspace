@@ -1,5 +1,5 @@
 @* Uma reserva em "Minhas reservas" (ou, no modo da Equipe, em "Reservas"): a máquina, o dia, o horário, a finalidade e a situação, com o cancelamento quando cabe. *@
-<li class="item">
+<li class="item cartao">
     <span class="chip @ClasseDaSituacao">@Situacao</span>
     <div class="quando">@FormatadorEmPortugues.Periodo(Horarios.ParaSaoPaulo(Reserva.Inicio), Horarios.ParaSaoPaulo(Reserva.Fim))</div>
     <div class="maquina">@Reserva.EquipamentoNome · @Finalidade</div>

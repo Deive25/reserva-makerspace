@@ -5,7 +5,22 @@
 
 <PageTitle>Máquinas · Reserva Makerspace</PageTitle>
 
-<h1>Máquinas</h1>
+<div class="cabecalho-pagina">
+    <div>
+        <h1>Máquinas</h1>
+        <p class="subtitulo">Os tipos definem o limite das reservas pessoais. Uma máquina inativa continua na agenda, mas não aceita reservas novas.</p>
+    </div>
+    @if (_erro is null && _carregado)
+    {
+        <div class="acoes">
+            <button type="button" class="botao botao-secundario" disabled="@_ocupado" @onclick="() => Abrir(new Aberto(true, null))">Novo tipo</button>
+            @if (_tipos.Count > 0)
+            {
+                <button type="button" class="botao" disabled="@_ocupado" @onclick="() => Abrir(new Aberto(false, null))">Nova máquina</button>
+            }
+        </div>
+    }
+</div>
 
 @if (_erro is not null)
 {
@@ -18,14 +33,6 @@ else if (!_carregado)
 }
 else
 {
-    <div class="acoes">
-        <button type="button" class="botao" disabled="@_ocupado" @onclick="() => Abrir(new Aberto(true, null))">Novo tipo</button>
-        @if (_tipos.Count > 0)
-        {
-            <button type="button" class="botao" disabled="@_ocupado" @onclick="() => Abrir(new Aberto(false, null))">Nova máquina</button>
-        }
-    </div>
-
     @if (_sucesso is not null)
     {
         <p class="alerta-sucesso" role="status">@_sucesso</p>
@@ -49,11 +56,11 @@ else
         <ul class="tipos" aria-label="Tipos e máquinas">
             @foreach (var tipo in _tipos)
             {
-                <li class="tipo" @key="tipo.Id">
+                <li class="tipo cartao" @key="tipo.Id">
                     <div class="cabecalho">
                         <span class="tipo-nome">@tipo.Nome</span>
                         <span class="duracao">Projeto pessoal: até @FormatadorEmPortugues.Duracao(tipo.DuracaoMaximaPessoalMinutos)</span>
-                        <button type="button" class="botao botao-secundario" disabled="@_ocupado" aria-label="@("Alterar o tipo " + tipo.Nome)"
+                        <button type="button" class="botao botao-secundario botao-leve" disabled="@_ocupado" aria-label="@("Alterar o tipo " + tipo.Nome)"
                                 @onclick="() => Abrir(new Aberto(true, tipo.Id))">Alterar</button>
                     </div>
 
@@ -69,7 +76,7 @@ else
                                 <div class="cabecalho">
                                     <span class="chip @(maquina.Ativo ? "ativa" : "neutra")">@(maquina.Ativo ? "ativa" : "inativa")</span>
                                     <span class="maquina-nome">@maquina.Nome</span>
-                                    <button type="button" class="botao botao-secundario" disabled="@_ocupado" aria-label="@("Alterar a máquina " + maquina.Nome)"
+                                    <button type="button" class="botao botao-secundario botao-leve" disabled="@_ocupado" aria-label="@("Alterar a máquina " + maquina.Nome)"
                                             @onclick="() => Abrir(new Aberto(false, maquina.Id))">Alterar</button>
                                 </div>
 

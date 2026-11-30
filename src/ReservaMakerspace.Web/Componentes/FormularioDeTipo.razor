@@ -4,7 +4,7 @@
 
 @* Cria ou altera um tipo de equipamento (plano do 1.9, decisão 7). A duração máxima se digita em horas e minutos e vai em
    minutos no corpo (2 h 30 = 150). O PUT manda todos os campos, e a alteração começa com os valores atuais. *@
-<section class="painel" aria-labelledby="titulo-tipo">
+<section class="painel cartao" aria-labelledby="titulo-tipo">
     <h2 id="titulo-tipo">@(Tipo is null ? "Novo tipo" : "Alterar o tipo")</h2>
 
     <EditForm Model="_modelo" OnValidSubmit="EnviarAsync" novalidate>
