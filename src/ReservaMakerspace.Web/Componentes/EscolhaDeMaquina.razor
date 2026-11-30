@@ -1,0 +1,106 @@
+@* O tipo e a máquina, em dois seletores (saiu da agenda no 1.9). Quem usa carrega o catálogo e decide o que fazer com a
+   escolha: a agenda abre a máquina, o filtro das reservas troca a URL. Com OferecerTodas, entra "Todos os tipos" e
+   "Todas as máquinas" (o filtro); sem ela, sempre há uma máquina escolhida (a agenda e as manutenções). *@
+<div class="escolha">
+    <label for="tipo">Tipo</label>
+    <select id="tipo" @onchange="AoMudarTipo">
+        @if (OferecerTodas)
+        {
+            <option value="" selected="@(TipoAtual is null)">Todos os tipos</option>
+        }
+        @foreach (var tipo in TiposComMaquina())
+        {
+            <option value="@tipo.Id" selected="@(tipo.Id == TipoAtual)">@tipo.Nome</option>
+        }
+    </select>
+</div>
+<div class="escolha">
+    <label for="maquina">Máquina</label>
+    <select id="maquina" @onchange="AoMudarMaquina">
+        @if (OferecerTodas)
+        {
+            <option value="" selected="@(MaquinaId is null)">Todas as máquinas</option>
+        }
+        @foreach (var maquina in MaquinasDoTipo())
+        {
+            <option value="@maquina.Id" selected="@(maquina.Id == MaquinaId)">@maquina.Nome@(maquina.Ativo ? "" : " (inativa)")</option>
+        }
+    </select>
+</div>
+
+@code {
+    // No filtro, escolher só o tipo estreita a lista de máquinas sem escolher nenhuma: o tipo fica aqui.
+    private Guid? _tipoDoFiltro;
+
+    [Parameter, EditorRequired] public IReadOnlyList<TipoDeEquipamentoResposta> Tipos { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<EquipamentoResposta> Maquinas { get; set; } = [];
+
+    /// <summary>A máquina escolhida. <c>null</c> só vale com <see cref="OferecerTodas"/> ("Todas as máquinas").</summary>
+    [Parameter] public Guid? MaquinaId { get; set; }
+
+    /// <summary>Oferece "Todos os tipos" e "Todas as máquinas" (o filtro das reservas).</summary>
+    [Parameter] public bool OferecerTodas { get; set; }
+
+    /// <summary>
+    /// Avisa a escolha: o id da máquina, ou <c>null</c> para "Todas as máquinas". Trocar de tipo escolhe a primeira máquina
+    /// ativa dele (ou a primeira, se nenhuma está ativa), como na agenda; no filtro, trocar de tipo só estreita a lista.
+    /// </summary>
+    [Parameter] public EventCallback<Guid?> AoEscolher { get; set; }
+
+    private Guid? TipoAtual => MaquinaId is { } id
+        ? Maquinas.FirstOrDefault(m => m.Id == id)?.TipoId
+        : _tipoDoFiltro;
+
+    private IEnumerable<TipoDeEquipamentoResposta> TiposComMaquina() =>
+        Tipos.Where(t => Maquinas.Any(m => m.TipoId == t.Id));
+
+    private IEnumerable<EquipamentoResposta> MaquinasDoTipo() =>
+        TipoAtual is { } tipo ? Maquinas.Where(m => m.TipoId == tipo) : Maquinas;
+
+    private async Task AoMudarMaquina(ChangeEventArgs evento)
+    {
+        if (Guid.TryParse(evento.Value?.ToString(), out var id))
+        {
+            await AoEscolher.InvokeAsync(id);
+        }
+        else if (OferecerTodas)
+        {
+            await AoEscolher.InvokeAsync(null);
+        }
+    }
+
+    private async Task AoMudarTipo(ChangeEventArgs evento)
+    {
+        if (!Guid.TryParse(evento.Value?.ToString(), out var tipoId))
+        {
+            // "Todos os tipos".
+            _tipoDoFiltro = null;
+            if (OferecerTodas)
+            {
+                await AoEscolher.InvokeAsync(null);
+            }
+
+            return;
+        }
+
+        var doTipo = Maquinas.Where(m => m.TipoId == tipoId).ToList();
+        if (OferecerTodas)
+        {
+            _tipoDoFiltro = tipoId;
+            // Uma máquina de outro tipo não combina com o tipo escolhido: volta a "Todas as máquinas".
+            if (MaquinaId is { } atual && doTipo.All(m => m.Id != atual))
+            {
+                await AoEscolher.InvokeAsync(null);
+            }
+
+            return;
+        }
+
+        var escolhida = doTipo.FirstOrDefault(m => m.Ativo) ?? doTipo.FirstOrDefault();
+        if (escolhida is not null)
+        {
+            await AoEscolher.InvokeAsync(escolhida.Id);
+        }
+    }
+}

@@ -57,6 +57,24 @@ public static class FormatadorEmPortugues
             : $"{Numero(segunda.Day)} {Mes(segunda.Month)} – {Numero(domingo.Day)} {Mes(domingo.Month)} {Numero(domingo.Year)}";
     }
 
+    /// <summary>"29/11/2027": dia e mês com dois dígitos, e o ano. Recebe o horário já em São Paulo.</summary>
+    public static string Data(DateOnly dia) => $"{Dois(dia.Day)}/{Dois(dia.Month)}/{Numero(dia.Year)}";
+
+    public static string Data(DateTimeOffset instante) => Data(DateOnly.FromDateTime(instante.DateTime));
+
+    /// <summary>Uma duração em minutos: "2 h", "12 h", "1 h 30", "45 min". Passa de 24 h sem virar dias: 10 080 sai "168 h".</summary>
+    public static string Duracao(int minutos)
+    {
+        if (minutos < 60)
+        {
+            return $"{Numero(minutos)} min";
+        }
+
+        var horas = minutos / 60;
+        var resto = minutos % 60;
+        return resto == 0 ? $"{Numero(horas)} h" : $"{Numero(horas)} h {Dois(resto)}";
+    }
+
     private static string Numero(int valor) => valor.ToString(CultureInfo.InvariantCulture);
 
     private static string Dois(int valor) => valor.ToString("00", CultureInfo.InvariantCulture);

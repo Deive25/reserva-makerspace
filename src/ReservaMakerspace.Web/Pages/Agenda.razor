@@ -27,24 +27,7 @@ else if (_maquina is null)
 else
 {
     <div class="barra">
-        <div class="escolha">
-            <label for="tipo">Tipo</label>
-            <select id="tipo" @onchange="AoMudarTipo">
-                @foreach (var tipo in TiposComMaquina())
-                {
-                    <option value="@tipo.Id" selected="@(tipo.Id == _maquina.TipoId)">@tipo.Nome</option>
-                }
-            </select>
-        </div>
-        <div class="escolha">
-            <label for="maquina">Máquina</label>
-            <select id="maquina" @onchange="AoMudarMaquina">
-                @foreach (var maquina in _maquinas.Where(m => m.TipoId == _maquina.TipoId))
-                {
-                    <option value="@maquina.Id" selected="@(maquina.Id == _maquina.Id)">@maquina.Nome@(maquina.Ativo ? "" : " (inativa)")</option>
-                }
-            </select>
-        </div>
+        <EscolhaDeMaquina Tipos="_tipos" Maquinas="_maquinas" MaquinaId="_maquina.Id" AoEscolher="AoEscolherMaquina" />
         <div class="navegar" role="group" aria-label="Semana">
             <button type="button" class="seta" aria-label="Semana anterior" @onclick="() => IrParaSemana(_segunda.AddDays(-7))">‹</button>
             <span class="semana-texto" aria-live="polite">@FormatadorEmPortugues.Semana(_segunda)</span>
@@ -243,34 +226,16 @@ else
             ? Horarios.SegundaDa(dia)
             : null;
 
-    private IEnumerable<TipoDeEquipamentoResposta> TiposComMaquina() =>
-        _tipos.Where(t => _maquinas.Any(m => m.TipoId == t.Id));
-
     private string Endereco(Guid maquinaId, DateOnly segunda) =>
         $"agenda?maquina={maquinaId}&semana={segunda.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
 
     private void IrParaSemana(DateOnly segunda) => Navegacao.NavigateTo(Endereco(_maquina!.Id, segunda));
 
-    private void AoMudarMaquina(ChangeEventArgs evento)
+    private void AoEscolherMaquina(Guid? id)
     {
-        if (Guid.TryParse(evento.Value?.ToString(), out var id))
+        if (id is { } maquinaId)
         {
-            Navegacao.NavigateTo(Endereco(id, _segunda));
-        }
-    }
-
-    private void AoMudarTipo(ChangeEventArgs evento)
-    {
-        if (!Guid.TryParse(evento.Value?.ToString(), out var tipoId))
-        {
-            return;
-        }
-
-        var doTipo = _maquinas.Where(m => m.TipoId == tipoId).ToList();
-        var escolhida = doTipo.FirstOrDefault(m => m.Ativo) ?? doTipo.FirstOrDefault();
-        if (escolhida is not null)
-        {
-            Navegacao.NavigateTo(Endereco(escolhida.Id, _segunda));
+            Navegacao.NavigateTo(Endereco(maquinaId, _segunda));
         }
     }
 

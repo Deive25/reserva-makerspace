@@ -49,6 +49,24 @@ public sealed class ServicoDeSessao(IArmazenamentoDaSessao armazenamento, TimePr
         Mudou?.Invoke();
     }
 
+    /// <summary>
+    /// Troca o usuário da sessão aberta (mantém o token e o <c>expiraEm</c>), grava e avisa. É o caso de quem muda o próprio
+    /// papel: a API lê o papel do banco a cada pedido, e o menu e as páginas precisam acompanhar (plano do 1.9, decisão 8).
+    /// Sem sessão aberta, não faz nada.
+    /// </summary>
+    public async Task AtualizarUsuarioAsync(UsuarioResposta usuario)
+    {
+        var sessao = await ObterAsync();
+        if (sessao is null)
+        {
+            return;
+        }
+
+        _atual = sessao with { Usuario = usuario };
+        await armazenamento.GravarAsync(Chave, JsonSerializer.Serialize(_atual, OpcoesDeJson.Padrao));
+        Mudou?.Invoke();
+    }
+
     /// <summary>"Sair": limpa a sessão e avisa. O login abre sem aviso.</summary>
     public Task SairAsync() => EncerrarAsync(MotivoDoFimDaSessao.Saiu);
 
