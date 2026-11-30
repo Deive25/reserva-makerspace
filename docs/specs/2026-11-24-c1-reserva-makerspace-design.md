@@ -24,7 +24,7 @@ O C1 é uma API de reservas com regras claras e testadas, mais uma interface em 
 | Deploy | Gratuito no fim, com contas de demonstração por papel |
 | Repositório | `reserva-makerspace`, código do domínio e documentos em português |
 | Estrutura | Domínio separado: Dominio, Contratos, Api e Web, mais os projetos de teste de unidade e de integração |
-| Ordem | API inteira (1.1–1.7), depois o Blazor (1.8–1.9) e o deploy (1.10) |
+| Ordem | API inteira (1.1–1.7), depois o Blazor (1.8–1.10) e o deploy (1.11) |
 
 As regras das §3 e §4 foram propostas na conversa e o Arthur não as contestou. Esta leitura da spec é a confirmação final.
 
@@ -158,7 +158,10 @@ O cadastro público cria um Usuário. A primeira Coordenação nasce de variáve
 | 1.7 | Manutenção (§4.4) com a trava por máquina | Cancelamento das reservas no intervalo e bloqueio de novas, testados |
 | 1.8 ⚑ | Blazor, parte 1: direção visual aprovada pelo Arthur, login, agenda semanal por máquina, minhas reservas, reservar e cancelar | Testes bUnit; fluxo conferido no navegador |
 | 1.9 | Blazor, parte 2: telas da Equipe e da Coordenação | Fluxos conferidos no navegador |
-| 1.10 ⚑ | Deploy gratuito (Render + Neon + Cloudflare Pages, limites conferidos antes) com contas de demonstração por papel; README final | Link público funcionando nos 3 papéis |
+| 1.10 ⚑ | Visual: a direção "Bancada" mais ousada (cabeçalho do tapete, fonte IBM Plex no próprio Web, telas organizadas) e um painel inicial por papel, sem mudar a API | Direção aprovada pelo Arthur; testes bUnit do painel; telas conferidas no navegador no desktop e a 375 px, nos 3 papéis |
+| 1.11 ⚑ | Deploy gratuito (Render + Neon + Cloudflare Pages, limites conferidos antes) com contas de demonstração por papel; README final | Link público funcionando nos 3 papéis |
+
+O 1.10 (visual) entrou no roteiro em 2026-11-30, a pedido do Arthur, antes do deploy, para a demonstração pública já sair com o visual novo; o deploy passou de 1.10 a 1.11.
 
 ## 10. Deixado para quem implementa
 - Nomes de classes, pastas internas e a forma dos DTOs, desde que sigam as rotas e os códigos da §5.
