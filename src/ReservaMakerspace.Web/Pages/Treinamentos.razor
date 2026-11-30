@@ -125,6 +125,7 @@ else
     private List<TreinamentoResposta>? _treinamentos;
     private string? _erro;
     private Guid? _pedida;
+    private int _geracaoDaPessoa; // Sobe a cada troca de pessoa: o pedido que sai antes da troca não escreve na tela da pessoa nova.
     private int _versao;
     private Guid? _euId;
 
@@ -154,6 +155,7 @@ else
 
         _iniciou = true;
         _pedida = PessoaNaUrl;
+        _geracaoDaPessoa++;
         _treinamentos = null;
         _erro = null;
         LimparMensagens();
@@ -262,6 +264,7 @@ else
 
         _enviando = true;
         LimparMensagens();
+        var geracao = _geracaoDaPessoa;
         try
         {
             var pedido = new PedidoDeTreinamento { UsuarioId = PessoaNaUrl, TipoId = _modelo.TipoId };
@@ -269,17 +272,29 @@ else
             if (resposta.IsSuccessStatusCode)
             {
                 var criado = (await resposta.Content.ReadFromJsonAsync<TreinamentoResposta>(OpcoesDeJson.Padrao))!;
+                if (geracao != _geracaoDaPessoa)
+                {
+                    return; // A Equipe trocou de pessoa no meio do pedido: a frase e a lista seriam da pessoa anterior.
+                }
+
                 _sucesso = $"Treinamento de {criado.UsuarioNome} em {criado.TipoNome} registrado, válido até {FormatadorEmPortugues.Data(Horarios.ParaSaoPaulo(criado.ValidoAte))}.";
                 _modelo = new ModeloDoTreinamento();
                 await CarregarAsync();
                 return;
             }
 
-            _problemaDoRegistro = await ProblemaDaApi.LerAsync(resposta);
+            var problemaDoRegistro = await ProblemaDaApi.LerAsync(resposta);
+            if (geracao == _geracaoDaPessoa)
+            {
+                _problemaDoRegistro = problemaDoRegistro;
+            }
         }
         catch (HttpRequestException)
         {
-            _semConexao = true;
+            if (geracao == _geracaoDaPessoa)
+            {
+                _semConexao = true;
+            }
         }
         finally
         {
@@ -296,18 +311,29 @@ else
 
         _enviando = true;
         LimparMensagens();
+        var geracao = _geracaoDaPessoa;
         try
         {
             using var resposta = await Http.PostAsJsonAsync(
                 $"treinamentos/{treinamento.Id}/revogacao", new PedidoDeRevogacao { Motivo = motivo }, OpcoesDeJson.Padrao);
             if (resposta.IsSuccessStatusCode)
             {
+                if (geracao != _geracaoDaPessoa)
+                {
+                    return; // A Equipe trocou de pessoa no meio do pedido: a frase e a lista seriam da pessoa anterior.
+                }
+
                 _sucesso = $"Treinamento de {treinamento.UsuarioNome} em {treinamento.TipoNome} revogado.";
                 await CarregarAsync();
                 return;
             }
 
             var problema = await ProblemaDaApi.LerAsync(resposta);
+            if (geracao != _geracaoDaPessoa)
+            {
+                return;
+            }
+
             _erroDaRevogacao = problema.Status == HttpStatusCode.BadRequest && problema.Erros.Count > 0
                 ? string.Join(" ", problema.Erros.SelectMany(e => e.Value))
                 : problema.Mensagem;
@@ -318,7 +344,10 @@ else
         }
         catch (HttpRequestException)
         {
-            _semConexao = true;
+            if (geracao == _geracaoDaPessoa)
+            {
+                _semConexao = true;
+            }
         }
         finally
         {

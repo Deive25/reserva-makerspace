@@ -30,7 +30,7 @@ else
                           AoEscolher="AoEscolherMaquina" />
     </div>
 
-    <FormularioDeManutencao Maquina="_maquina" AoRegistrar="CarregarAsync" />
+    <FormularioDeManutencao Maquina="_maquina" AoRegistrar="AoRegistrarAsync" />
 
     @if (_sucesso is not null)
     {
@@ -84,6 +84,7 @@ else
     private List<ManutencaoResposta>? _manutencoes;
     private string? _erro;
     private int _versao;
+    private int _geracaoDaMaquina; // Sobe a cada troca de máquina: o encerramento que sai antes da troca não escreve na tela da nova.
 
     private bool _encerrando;
     private bool _semConexao;
@@ -117,6 +118,7 @@ else
         }
 
         _pedida = (maquina?.Id, true);
+        _geracaoDaMaquina++;
         _maquina = maquina;
         _manutencoes = null;
         _erro = null;
@@ -209,6 +211,14 @@ else
         }
     }
 
+    /// <summary>Uma manutenção nova foi registrada: a frase do encerramento anterior sai, para a tela não ficar com dois sucessos.</summary>
+    private async Task AoRegistrarAsync()
+    {
+        _sucesso = null;
+        _erroDoEncerramento = null;
+        await CarregarAsync();
+    }
+
     private async Task EncerrarAsync(Guid id)
     {
         if (_encerrando)
@@ -220,17 +230,28 @@ else
         _sucesso = null;
         _erroDoEncerramento = null;
         _semConexao = false;
+        var geracao = _geracaoDaMaquina;
         try
         {
             using var resposta = await Http.PostAsync($"manutencoes/{id}/encerramento", content: null);
             if (resposta.IsSuccessStatusCode)
             {
+                if (geracao != _geracaoDaMaquina)
+                {
+                    return; // A Equipe trocou de máquina no meio do pedido: a frase e a lista seriam da máquina anterior.
+                }
+
                 _sucesso = "Manutenção encerrada.";
                 await CarregarAsync();
                 return;
             }
 
             var problema = await ProblemaDaApi.LerAsync(resposta);
+            if (geracao != _geracaoDaMaquina)
+            {
+                return;
+            }
+
             _erroDoEncerramento = problema.Mensagem;
             if (problema.Status == HttpStatusCode.Conflict || problema.Status == HttpStatusCode.NotFound)
             {
@@ -239,7 +260,10 @@ else
         }
         catch (HttpRequestException)
         {
-            _semConexao = true;
+            if (geracao == _geracaoDaMaquina)
+            {
+                _semConexao = true;
+            }
         }
         finally
         {

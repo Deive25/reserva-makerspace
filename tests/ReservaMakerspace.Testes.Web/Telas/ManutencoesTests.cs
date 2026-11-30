@@ -284,7 +284,8 @@ public class ManutencoesTests : ContextoDaAgenda
     [Fact]
     public void O_botao_do_encerramento_fica_desligado_enquanto_o_pedido_esta_no_ar()
     {
-        DaMaquina.Add(Manutencao(Agora, Agora.AddHours(1)));
+        var daPrimeira = Manutencao(Agora, Agora.AddHours(1));
+        DaMaquina.Add(daPrimeira);
         var tela = Abrir();
         var solta = new TaskCompletionSource<HttpResponseMessage>();
         var anterior = Api.Responder;
@@ -297,6 +298,85 @@ public class ManutencoesTests : ContextoDaAgenda
         Assert.Single(Api.Pedidos, p => p.Caminho.EndsWith("/encerramento", StringComparison.Ordinal));
         solta.SetResult(Problema(HttpStatusCode.Conflict, "A manutenção já acabou."));
         tela.WaitForAssertion(() => Assert.All(tela.FindAll(".item [role=group] .botao"), b => Assert.False(b.HasAttribute("disabled"))));
+    }
+
+    [Fact]
+    public void Registrar_uma_manutencao_depois_de_encerrar_outra_tira_a_frase_do_encerramento()
+    {
+        DaMaquina.Add(Manutencao(Agora, Agora.AddHours(1)));
+        var tela = Abrir();
+        tela.Find(".item .botao").Click();
+        tela.Find(".item [role=group] .botao").Click();
+        tela.WaitForAssertion(() => Assert.Equal("Manutenção encerrada.", tela.Find(".alerta-sucesso[role=status]").TextContent));
+        Preencher(tela);
+
+        tela.Find("form").Submit();
+
+        tela.WaitForAssertion(() => Assert.Contains("Manutenção registrada.", tela.Find(".painel").TextContent));
+        Assert.DoesNotContain("Manutenção encerrada.", tela.Markup);
+        Assert.Single(tela.FindAll(".alerta-sucesso"));
+    }
+
+    [Fact]
+    public void Trocar_de_maquina_tira_a_frase_do_encerramento()
+    {
+        DaMaquina.Add(Manutencao(Agora, Agora.AddHours(1)));
+        var tela = Abrir();
+        tela.Find(".item .botao").Click();
+        tela.Find(".item [role=group] .botao").Click();
+        tela.WaitForAssertion(() => Assert.Equal("Manutenção encerrada.", tela.Find(".alerta-sucesso[role=status]").TextContent));
+
+        tela.Find("#maquina").Change(Fdm2.ToString());
+
+        tela.WaitForAssertion(() => Assert.Equal(3, Listagens().Length));
+        Assert.DoesNotContain("Manutenção encerrada.", tela.Markup);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.Conflict)]
+    public void Trocar_de_maquina_durante_o_encerramento_nao_mostra_o_resultado_na_maquina_nova(HttpStatusCode status)
+    {
+        var daPrimeira = Manutencao(Agora, Agora.AddHours(1));
+        DaMaquina.Add(daPrimeira);
+        var tela = Abrir();
+        var solta = new TaskCompletionSource<HttpResponseMessage>();
+        var anterior = Api.Responder;
+        Api.Responder = pedido => pedido.Caminho.EndsWith("/encerramento", StringComparison.Ordinal) ? solta.Task : anterior(pedido);
+        tela.Find(".item .botao").Click();
+        tela.Find(".item [role=group] .botao").Click();
+        tela.WaitForAssertion(() => Assert.Single(Api.Pedidos, p => p.Caminho.EndsWith("/encerramento", StringComparison.Ordinal)));
+
+        DaMaquina.Clear();
+        DaMaquina.Add(Manutencao(Agora, Agora.AddHours(2), motivo: "Da máquina nova"));
+        tela.InvokeAsync(() => Navegacao.NavigateTo($"/manutencoes?maquina={Fdm2}"));
+        tela.WaitForAssertion(() => Assert.Equal(2, Listagens().Length));
+        tela.WaitForAssertion(() => Assert.Single(tela.FindAll(".item .botao")));
+        tela.Find(".item .botao").Click();
+        tela.WaitForAssertion(() => Assert.All(tela.FindAll(".item [role=group] .botao"), b => Assert.True(b.HasAttribute("disabled"))));
+        solta.SetResult(status == HttpStatusCode.OK
+            ? ManipuladorFalso.Json(HttpStatusCode.OK, daPrimeira)
+            : Problema(status, "A manutenção já acabou."));
+
+        tela.WaitForAssertion(() => Assert.All(tela.FindAll(".item [role=group] .botao"), b => Assert.False(b.HasAttribute("disabled"))));
+        Assert.Empty(tela.FindAll("[role=alert]"));
+        Assert.DoesNotContain("Manutenção encerrada.", tela.Markup);
+        Assert.Equal(2, Listagens().Length); // A lista da máquina nova não foi pedida de novo.
+    }
+
+    [Fact]
+    public void O_botao_Encerrar_de_cada_item_leva_o_periodo_no_nome_acessivel()
+    {
+        DaMaquina.Add(Manutencao(Sp(2026, 11, 28, 9), Sp(2026, 11, 28, 13), motivo: "Primeira"));
+        DaMaquina.Add(Manutencao(Sp(2026, 11, 29, 9), Sp(2026, 11, 29, 13), motivo: "Segunda"));
+
+        var tela = Abrir();
+
+        var botoes = tela.FindAll(".item .botao");
+        Assert.Equal(
+            ["Encerrar a manutenção de Sáb 28/11, 09:00–13:00", "Encerrar a manutenção de Dom 29/11, 09:00–13:00"],
+            botoes.Select(b => b.GetAttribute("aria-label")));
+        Assert.All(botoes, b => Assert.Equal("Encerrar", b.TextContent));
     }
 
     [Fact]

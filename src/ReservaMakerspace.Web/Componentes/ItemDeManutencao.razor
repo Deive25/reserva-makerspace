@@ -2,7 +2,7 @@
    nas que ainda não acabaram, o encerramento com a confirmação no próprio item. Quem pede à API é a página. *@
 <li class="item">
     <span class="chip @ClasseDaSituacao">@Situacao</span>
-    <div class="quando">@FormatadorEmPortugues.Periodo(Horarios.ParaSaoPaulo(Manutencao.Inicio), Horarios.ParaSaoPaulo(Manutencao.Fim))</div>
+    <div class="quando">@Periodo</div>
     <div class="motivo-da-manutencao">@Manutencao.Motivo</div>
     <div class="registro">Registrada por @Manutencao.RegistradaPorNome em @Quando(Manutencao.RegistradaEm)</div>
 
@@ -15,7 +15,7 @@
     {
         @if (!_confirmando)
         {
-            <button type="button" class="botao botao-secundario" @onclick="() => _confirmando = true">Encerrar</button>
+            <button type="button" class="botao botao-secundario" aria-label="@($"Encerrar a manutenção de {Periodo}")" @onclick="() => _confirmando = true">Encerrar</button>
         }
         else
         {
@@ -62,6 +62,8 @@
         "Encerrada" => "neutra",
         _ => "ativa",
     };
+
+    private string Periodo => FormatadorEmPortugues.Periodo(Horarios.ParaSaoPaulo(Manutencao.Inicio), Horarios.ParaSaoPaulo(Manutencao.Fim));
 
     private static string Quando(DateTimeOffset instante)
     {

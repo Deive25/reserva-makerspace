@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ReservaMakerspace.Dominio;
 
 namespace ReservaMakerspace.Web.Sessao;
@@ -14,4 +15,8 @@ public static class Papeis
 
     /// <summary>Só a Coordenação.</summary>
     public const string Coordenacao = nameof(Papel.Coordenacao);
+
+    /// <summary>Equipe ou Coordenação: a mesma regra do <see cref="Equipe"/>, para o código que decide em vez de proteger uma página.</summary>
+    public static bool EhDaEquipe(ClaimsPrincipal pessoa) =>
+        pessoa.IsInRole(nameof(Papel.Equipe)) || pessoa.IsInRole(nameof(Papel.Coordenacao));
 }

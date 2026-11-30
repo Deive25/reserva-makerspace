@@ -99,7 +99,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         var estado = await Autenticacao.GetAuthenticationStateAsync();
-        _ehEquipe = estado.User.IsInRole(nameof(Papel.Equipe)) || estado.User.IsInRole(nameof(Papel.Coordenacao));
+        _ehEquipe = Papeis.EhDaEquipe(estado.User);
     }
 
     protected override async Task OnParametersSetAsync()

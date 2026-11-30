@@ -1,6 +1,7 @@
 .busca {
     flex: 1 1 16rem;
-    max-width: 24rem;
+    /* Com a pessoa escolhida, o campo "Nome (e-mail)" divide a linha com o botão: 24rem cortava o e-mail. */
+    max-width: 32rem;
 }
 
 .escolhida {

@@ -25,7 +25,7 @@
     {
         @if (!_abrindo)
         {
-            <button type="button" class="botao botao-secundario" @onclick="() => _abrindo = true">Revogar</button>
+            <button type="button" class="botao botao-secundario" aria-label="@($"Revogar o treinamento de {Treinamento.TipoNome}")" @onclick="() => _abrindo = true">Revogar</button>
         }
         else
         {

@@ -410,6 +410,104 @@ public class TreinamentosTests : ContextoDaAgenda
     }
 
     [Fact]
+    public void Trocar_de_pessoa_durante_o_registro_nao_mostra_a_frase_na_pessoa_nova()
+    {
+        var solta = new TaskCompletionSource<HttpResponseMessage>();
+        var anterior = Api.Responder;
+        Api.Responder = pedido => pedido.Metodo == HttpMethod.Post && pedido.Caminho == "/treinamentos" ? solta.Task : anterior(pedido);
+        var tela = Abrir($"?pessoa={Ana.Id}");
+        tela.WaitForAssertion(() => Assert.Equal(3, tela.FindAll("#tipo option").Count));
+        tela.Find("#tipo").Change(TipoFdm.ToString());
+        tela.Find("form").Submit();
+        tela.WaitForAssertion(() => Assert.True(tela.Find("form button[type=submit]").HasAttribute("disabled")));
+
+        tela.InvokeAsync(() => Navegacao.NavigateTo($"/treinamentos?pessoa={Carla.Id}"));
+        tela.WaitForAssertion(() => Assert.Equal(2, Pedidos(HttpMethod.Get, "/treinamentos").Length));
+        solta.SetResult(ManipuladorFalso.Json(HttpStatusCode.Created, Valido()));
+
+        tela.WaitForAssertion(() => Assert.False(tela.Find("form button[type=submit]").HasAttribute("disabled")));
+        Assert.Empty(tela.FindAll(".alerta-sucesso"));
+        Assert.Equal(2, Pedidos(HttpMethod.Get, "/treinamentos").Length); // A lista da pessoa nova não foi pedida de novo.
+    }
+
+    [Fact]
+    public void Trocar_de_pessoa_durante_o_registro_nao_mostra_o_erro_na_pessoa_nova()
+    {
+        var solta = new TaskCompletionSource<HttpResponseMessage>();
+        var anterior = Api.Responder;
+        Api.Responder = pedido => pedido.Metodo == HttpMethod.Post && pedido.Caminho == "/treinamentos" ? solta.Task : anterior(pedido);
+        var tela = Abrir($"?pessoa={Ana.Id}");
+        tela.WaitForAssertion(() => Assert.Equal(3, tela.FindAll("#tipo option").Count));
+        tela.Find("#tipo").Change(TipoFdm.ToString());
+        tela.Find("form").Submit();
+        tela.WaitForAssertion(() => Assert.True(tela.Find("form button[type=submit]").HasAttribute("disabled")));
+
+        tela.InvokeAsync(() => Navegacao.NavigateTo($"/treinamentos?pessoa={Carla.Id}"));
+        tela.WaitForAssertion(() => Assert.Equal(2, Pedidos(HttpMethod.Get, "/treinamentos").Length));
+        solta.SetResult(Problema(HttpStatusCode.UnprocessableEntity, "Ninguém pode registrar o próprio treinamento."));
+
+        tela.WaitForAssertion(() => Assert.False(tela.Find("form button[type=submit]").HasAttribute("disabled")));
+        Assert.Empty(tela.FindAll("[role=alert]"));
+    }
+
+    [Fact]
+    public void Trocar_de_pessoa_durante_a_revogacao_nao_mostra_a_frase_na_pessoa_nova()
+    {
+        DaPessoa.Add(Valido());
+        var solta = new TaskCompletionSource<HttpResponseMessage>();
+        var tela = Abrir($"?pessoa={Ana.Id}");
+        var anterior = Api.Responder;
+        Api.Responder = pedido => pedido.Caminho.EndsWith("/revogacao", StringComparison.Ordinal) ? solta.Task : anterior(pedido);
+        tela.Find(".item .botao").Click();
+        tela.Find(".item input").Change("Motivo");
+        tela.Find(".item form").Submit();
+        tela.WaitForAssertion(() => Assert.True(tela.Find("form button[type=submit]").HasAttribute("disabled")));
+
+        tela.InvokeAsync(() => Navegacao.NavigateTo($"/treinamentos?pessoa={Carla.Id}"));
+        tela.WaitForAssertion(() => Assert.Equal(2, Pedidos(HttpMethod.Get, "/treinamentos").Length));
+        solta.SetResult(ManipuladorFalso.Json(HttpStatusCode.OK, DaPessoa[0]));
+
+        tela.WaitForAssertion(() => Assert.False(tela.Find("form button[type=submit]").HasAttribute("disabled")));
+        Assert.Empty(tela.FindAll(".alerta-sucesso"));
+        Assert.Equal(2, Pedidos(HttpMethod.Get, "/treinamentos").Length);
+    }
+
+    [Fact]
+    public void Trocar_de_pessoa_durante_a_revogacao_nao_mostra_o_erro_na_pessoa_nova()
+    {
+        DaPessoa.Add(Valido());
+        var solta = new TaskCompletionSource<HttpResponseMessage>();
+        var tela = Abrir($"?pessoa={Ana.Id}");
+        var anterior = Api.Responder;
+        Api.Responder = pedido => pedido.Caminho.EndsWith("/revogacao", StringComparison.Ordinal) ? solta.Task : anterior(pedido);
+        tela.Find(".item .botao").Click();
+        tela.Find(".item input").Change("Motivo");
+        tela.Find(".item form").Submit();
+        tela.WaitForAssertion(() => Assert.True(tela.Find("form button[type=submit]").HasAttribute("disabled")));
+
+        tela.InvokeAsync(() => Navegacao.NavigateTo($"/treinamentos?pessoa={Carla.Id}"));
+        tela.WaitForAssertion(() => Assert.Equal(2, Pedidos(HttpMethod.Get, "/treinamentos").Length));
+        solta.SetResult(Problema(HttpStatusCode.Conflict, "O treinamento já foi revogado."));
+
+        tela.WaitForAssertion(() => Assert.False(tela.Find("form button[type=submit]").HasAttribute("disabled")));
+        Assert.Empty(tela.FindAll("[role=alert]"));
+        Assert.Equal(2, Pedidos(HttpMethod.Get, "/treinamentos").Length);
+    }
+
+    [Fact]
+    public void O_botao_Revogar_de_cada_item_leva_o_tipo_no_nome_acessivel()
+    {
+        DaPessoa.Add(Valido("Impressora FDM"));
+        DaPessoa.Add(Valido("Cortadora a laser"));
+
+        var tela = Abrir($"?pessoa={Ana.Id}");
+
+        var botoes = tela.FindAll(".item .botao");
+        Assert.Equal(["Revogar o treinamento de Impressora FDM", "Revogar o treinamento de Cortadora a laser"], botoes.Select(b => b.GetAttribute("aria-label")));
+        Assert.All(botoes, b => Assert.Equal("Revogar", b.TextContent));
+    }
+
+    [Fact]
     public void Sem_conexao_mostra_a_mensagem_do_servidor()
     {
         ComoEquipe();
