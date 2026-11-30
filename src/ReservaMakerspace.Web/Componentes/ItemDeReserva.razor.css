@@ -37,6 +37,7 @@
 }
 
 .maquina,
+.operador,
 .descricao {
     color: var(--texto2);
     font-size: 0.9rem;

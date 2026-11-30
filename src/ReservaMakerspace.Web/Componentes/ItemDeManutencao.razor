@@ -1,0 +1,73 @@
+@* Uma manutenção da máquina escolhida (plano do 1.9, decisão 6): o período, o motivo, quem registrou, a situação pelo relógio e,
+   nas que ainda não acabaram, o encerramento com a confirmação no próprio item. Quem pede à API é a página. *@
+<li class="item">
+    <span class="chip @ClasseDaSituacao">@Situacao</span>
+    <div class="quando">@Periodo</div>
+    <div class="motivo-da-manutencao">@Manutencao.Motivo</div>
+    <div class="registro">Registrada por @Manutencao.RegistradaPorNome em @Quando(Manutencao.RegistradaEm)</div>
+
+    @if (Manutencao.EncerradaEm is { } encerradaEm)
+    {
+        <div class="registro">Encerrada por @Manutencao.EncerradaPorNome em @Quando(encerradaEm)</div>
+    }
+
+    @if (PodeEncerrar)
+    {
+        @if (!_confirmando)
+        {
+            <button type="button" class="botao botao-secundario" aria-label="@($"Encerrar a manutenção de {Periodo}")" @onclick="() => _confirmando = true">Encerrar</button>
+        }
+        else
+        {
+            <div class="confirmacao" role="group" aria-label="Confirmar o encerramento">
+                <p>Encerrar agora? Em andamento, o fim passa a ser agora; se ainda não começou, ela é cancelada. As reservas canceladas não voltam.</p>
+                <button type="button" class="botao" disabled="@Ocupado" @onclick="() => AoConfirmar.InvokeAsync(Manutencao.Id)">Sim, encerrar</button>
+                <button type="button" class="botao botao-secundario" disabled="@Ocupado" @onclick="() => _confirmando = false">Voltar</button>
+            </div>
+        }
+    }
+</li>
+
+@code {
+    private bool _confirmando;
+
+    [Parameter, EditorRequired] public ManutencaoResposta Manutencao { get; set; } = default!;
+
+    /// <summary>O "agora" do <c>TimeProvider</c>: decide a situação e se ainda dá para encerrar.</summary>
+    [Parameter, EditorRequired] public DateTimeOffset Agora { get; set; }
+
+    /// <summary>Há um pedido no ar: os botões ficam desligados.</summary>
+    [Parameter] public bool Ocupado { get; set; }
+
+    [Parameter] public EventCallback<Guid> AoConfirmar { get; set; }
+
+    /// <summary>Só a ativa que ainda não acabou se encerra (a que acabou ou foi cancelada daria 409).</summary>
+    private bool PodeEncerrar => Manutencao.Situacao == SituacaoDaManutencao.Ativa && Manutencao.Fim > Agora;
+
+    /// <summary>
+    /// A API só tem Ativa e Cancelada; o resto sai do relógio (início igual ao agora já é "Em andamento", e fim igual ao agora já
+    /// é "Encerrada").
+    /// </summary>
+    private string Situacao => Manutencao.Situacao switch
+    {
+        SituacaoDaManutencao.Cancelada => "Cancelada",
+        _ when Manutencao.Fim <= Agora => "Encerrada",
+        _ when Manutencao.Inicio <= Agora => "Em andamento",
+        _ => "Prevista",
+    };
+
+    private string ClasseDaSituacao => Situacao switch
+    {
+        "Cancelada" => "cancelada",
+        "Encerrada" => "neutra",
+        _ => "ativa",
+    };
+
+    private string Periodo => FormatadorEmPortugues.Periodo(Horarios.ParaSaoPaulo(Manutencao.Inicio), Horarios.ParaSaoPaulo(Manutencao.Fim));
+
+    private static string Quando(DateTimeOffset instante)
+    {
+        var saoPaulo = Horarios.ParaSaoPaulo(instante);
+        return $"{FormatadorEmPortugues.Data(saoPaulo)} {FormatadorEmPortugues.Hora(saoPaulo)}";
+    }
+}

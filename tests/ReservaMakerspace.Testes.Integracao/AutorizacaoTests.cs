@@ -53,7 +53,6 @@ public class AutorizacaoTests(FabricaDaApi fabrica)
     public static TheoryData<Papel, string, string> RotasDaCoordenacao => new()
     {
         { Papel.Usuario, "GET", "/usuarios" },
-        { Papel.Equipe, "GET", "/usuarios" },
         { Papel.Usuario, "PUT", "/usuarios/00000000-0000-0000-0000-000000000001/papel" },
         { Papel.Equipe, "PUT", "/usuarios/00000000-0000-0000-0000-000000000001/papel" },
         { Papel.Usuario, "POST", "/tipos-de-equipamento" },
@@ -140,6 +139,20 @@ public class AutorizacaoTests(FabricaDaApi fabrica)
         var resposta = await EnviarAsync(metodo, rota, conta.Token);
 
         await ConferirProblemaAsync(resposta, HttpStatusCode.Forbidden, "Acesso negado");
+    }
+
+    // 1.9, decisão 1: a Equipe lê a lista de pessoas (para achar quem receberá o treinamento). A Coordenação continua lendo
+    // porque os papéis são cumulativos; o Usuário segue em 403 (RotasDaCoordenacao) e sem token em 401 (RotasProtegidas).
+    [Theory]
+    [InlineData(Papel.Equipe)]
+    [InlineData(Papel.Coordenacao)]
+    public async Task Equipe_e_coordenacao_leem_a_lista_de_pessoas(Papel papel)
+    {
+        var conta = await fabrica.Contas.CriarAsync(papel);
+
+        var resposta = await EnviarAsync("GET", "/usuarios", conta.Token);
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
     }
 
     [Fact]

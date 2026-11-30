@@ -86,6 +86,11 @@
 }
 
 @media (max-width: 640px) {
+    /* Os 7 links da Coordenação quebram em linhas, sem rolagem lateral. */
+    .nav {
+        gap: 0.1rem 1rem;
+    }
+
     .usuario {
         margin-left: 0;
         width: 100%;

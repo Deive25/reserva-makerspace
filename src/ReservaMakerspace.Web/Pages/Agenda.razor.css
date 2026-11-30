@@ -6,10 +6,6 @@
     margin-bottom: 0.4rem;
 }
 
-.escolha {
-    min-width: 11rem;
-}
-
 .navegar {
     display: flex;
     align-items: center;
@@ -51,6 +47,14 @@
     color: var(--texto2);
 }
 
+.atalhos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
+}
+
 .agenda-e-formulario {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 17rem;
@@ -69,10 +73,6 @@
 }
 
 @media (max-width: 640px) {
-    .escolha {
-        flex: 1 1 100%;
-    }
-
     .semana-texto {
         min-width: 0;
         flex: 1;

@@ -10,11 +10,12 @@ using ReservaMakerspace.Dominio;
 namespace ReservaMakerspace.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = Politicas.Coordenacao)]
 [Route("usuarios")]
 public class UsuariosController(MakerspaceDbContext banco) : ControllerBase
 {
+    // A Equipe lê a lista (1.9, decisão 1: precisa achar a pessoa para registrar um treinamento); só a Coordenação muda papéis.
     [HttpGet]
+    [Authorize(Policy = Politicas.Equipe)]
     [ProducesResponseType<List<UsuarioResposta>>(StatusCodes.Status200OK)]
     public async Task<List<UsuarioResposta>> Listar() =>
         await banco.Users.AsNoTracking()
@@ -23,6 +24,7 @@ public class UsuariosController(MakerspaceDbContext banco) : ControllerBase
             .ToListAsync();
 
     [HttpPut("{id:guid}/papel")]
+    [Authorize(Policy = Politicas.Coordenacao)]
     [ProducesResponseType<UsuarioResposta>(StatusCodes.Status200OK)]
     public async Task<IActionResult> DefinirPapel(Guid id, PedidoDePapel pedido)
     {

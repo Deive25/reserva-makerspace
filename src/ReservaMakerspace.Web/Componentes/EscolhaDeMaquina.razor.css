@@ -1,0 +1,9 @@
+.escolha {
+    min-width: 11rem;
+}
+
+@media (max-width: 640px) {
+    .escolha {
+        flex: 1 1 100%;
+    }
+}

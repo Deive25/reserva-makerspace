@@ -1,0 +1,175 @@
+@using System.Text.Json
+@using ReservaMakerspace.Contratos.Contas
+@inject HttpClient Http
+
+@* Escolhe uma pessoa pela lista de GET /usuarios (a Equipe lê desde o 1.9). A lista vem uma vez e a busca é feita no
+   navegador, por nome ou e-mail, sem diferenciar maiúsculas. Serve aos treinamentos, ao filtro das reservas e às pessoas. *@
+<div class="busca">
+    <label for="@Id">@Rotulo</label>
+
+    @if (_erro is not null)
+    {
+        <p class="alerta alerta-erro" role="alert">@_erro</p>
+        <button type="button" class="botao botao-secundario" @onclick="CarregarAsync">Tentar de novo</button>
+    }
+    else if (_pessoas is null)
+    {
+        <p class="carregando" role="status">Carregando as pessoas…</p>
+    }
+    else if (_escolhida is not null)
+    {
+        <div class="escolhida">
+            <input id="@Id" readonly value="@Descrever(_escolhida)" />
+            <button type="button" class="botao botao-secundario" @onclick="LimparAsync">@RotuloDoLimpar</button>
+        </div>
+    }
+    else
+    {
+        <input id="@Id" type="search" autocomplete="off" placeholder="Nome ou e-mail" value="@_texto" @oninput="AoDigitar" />
+
+        @if (!string.IsNullOrWhiteSpace(_texto))
+        {
+            var achadas = Filtrar(_pessoas, _texto).ToList();
+            @if (achadas.Count == 0)
+            {
+                <p class="nota" role="status">Ninguém encontrado.</p>
+            }
+            else
+            {
+                <p class="nota" role="status">@(achadas.Count == 1 ? "1 pessoa encontrada" : $"{achadas.Count} pessoas encontradas")</p>
+                <ul class="resultados" aria-label="Pessoas encontradas">
+                    @foreach (var pessoa in achadas)
+                    {
+                        <li>
+                            <button type="button" class="pessoa" @onclick="() => EscolherAsync(pessoa)">
+                                <span class="nome">@pessoa.Nome</span>
+                                <span class="email">@pessoa.Email</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+    }
+</div>
+
+@code {
+    private List<UsuarioResposta>? _pessoas;
+    private UsuarioResposta? _escolhida;
+    private string _texto = "";
+    private string? _erro;
+    private bool _carregou;
+    private Guid? _ultimoPessoaId;
+
+    /// <summary>O <c>id</c> do campo, para o <c>label</c>. Muda quando a página tem mais de uma busca.</summary>
+    [Parameter] public string Id { get; set; } = "pessoa";
+
+    [Parameter] public string Rotulo { get; set; } = "Pessoa";
+
+    /// <summary>
+    /// A pessoa escolhida, quando a página a guarda (na URL, por exemplo): ao mudar, a busca mostra essa pessoa. Sem ela
+    /// (ou <c>null</c>), a busca fica vazia. A busca também guarda a escolha por conta própria.
+    /// </summary>
+    [Parameter] public Guid? PessoaId { get; set; }
+
+    /// <summary>
+    /// Avisa a escolha, e <c>null</c> quando a pessoa é solta (o botão ao lado da escolhida). No filtro das reservas, é a volta
+    /// a "Todas as pessoas".
+    /// </summary>
+    [Parameter] public EventCallback<UsuarioResposta?> AoEscolher { get; set; }
+
+    /// <summary>O texto do botão que solta a escolha: "Trocar" nos treinamentos, "Todas as pessoas" no filtro.</summary>
+    [Parameter] public string RotuloDoLimpar { get; set; } = "Trocar";
+
+    /// <summary>
+    /// A lista já lida pela página, para a busca não pedir <c>GET /usuarios</c> de novo (a página de pessoas, que mostra a lista
+    /// inteira, passa a sua). Sem ela, a busca lê a lista uma vez ao abrir.
+    /// </summary>
+    [Parameter] public IReadOnlyList<UsuarioResposta>? Pessoas { get; set; }
+
+    /// <summary>
+    /// Quem casa com o texto: nome ou e-mail contém o texto, sem diferenciar maiúsculas (não ignora acentos). Texto vazio
+    /// devolve todos. Público para a página de pessoas filtrar as suas linhas com a mesma regra.
+    /// </summary>
+    public static IEnumerable<UsuarioResposta> Filtrar(IEnumerable<UsuarioResposta> pessoas, string? texto)
+    {
+        var busca = texto?.Trim();
+        return string.IsNullOrEmpty(busca)
+            ? pessoas
+            : pessoas.Where(p =>
+                p.Nome.Contains(busca, StringComparison.OrdinalIgnoreCase)
+                || p.Email.Contains(busca, StringComparison.OrdinalIgnoreCase));
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Pessoas is not null)
+        {
+            _pessoas = [.. Pessoas];
+            _erro = null;
+        }
+        else if (!_carregou)
+        {
+            // A trava evita pedir de novo quando um 401 refaz os parâmetros no meio do pedido.
+            _carregou = true;
+            await CarregarAsync();
+        }
+
+        if (PessoaId != _ultimoPessoaId)
+        {
+            _ultimoPessoaId = PessoaId;
+            _escolhida = null;
+        }
+
+        if (_escolhida is null && PessoaId is { } id && _pessoas is not null)
+        {
+            _escolhida = _pessoas.FirstOrDefault(p => p.Id == id);
+        }
+    }
+
+    private async Task CarregarAsync()
+    {
+        _erro = null;
+        try
+        {
+            using var resposta = await Http.GetAsync("usuarios");
+            if (!resposta.IsSuccessStatusCode)
+            {
+                _erro = (await ProblemaDaApi.LerAsync(resposta)).Mensagem;
+                return;
+            }
+
+            _pessoas = await resposta.Content.ReadFromJsonAsync<List<UsuarioResposta>>(OpcoesDeJson.Padrao) ?? [];
+            if (PessoaId is { } id)
+            {
+                _escolhida = _pessoas.FirstOrDefault(p => p.Id == id);
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _erro = ProblemaDaApi.SemConexao;
+        }
+        catch (JsonException)
+        {
+            _erro = "Não foi possível ler a lista de pessoas.";
+        }
+    }
+
+    private static string Descrever(UsuarioResposta pessoa) => $"{pessoa.Nome} ({pessoa.Email})";
+
+    private void AoDigitar(ChangeEventArgs evento) => _texto = evento.Value?.ToString() ?? "";
+
+    private async Task EscolherAsync(UsuarioResposta pessoa)
+    {
+        _escolhida = pessoa;
+        _texto = "";
+        await AoEscolher.InvokeAsync(pessoa);
+    }
+
+    private async Task LimparAsync()
+    {
+        _escolhida = null;
+        _texto = "";
+        await AoEscolher.InvokeAsync(null);
+    }
+}

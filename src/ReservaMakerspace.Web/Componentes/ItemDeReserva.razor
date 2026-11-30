@@ -1,8 +1,13 @@
-@* Uma reserva em "Minhas reservas": a máquina, o dia, o horário, a finalidade e a situação, com o cancelamento quando cabe. *@
+@* Uma reserva em "Minhas reservas" (ou, no modo da Equipe, em "Reservas"): a máquina, o dia, o horário, a finalidade e a situação, com o cancelamento quando cabe. *@
 <li class="item">
     <span class="chip @ClasseDaSituacao">@Situacao</span>
     <div class="quando">@FormatadorEmPortugues.Periodo(Horarios.ParaSaoPaulo(Reserva.Inicio), Horarios.ParaSaoPaulo(Reserva.Fim))</div>
     <div class="maquina">@Reserva.EquipamentoNome · @Finalidade</div>
+
+    @if (ModoDaEquipe)
+    {
+        <div class="operador">Operador: @Reserva.OperadorNome</div>
+    }
 
     @if (!string.IsNullOrWhiteSpace(Reserva.Descricao))
     {
@@ -44,15 +49,21 @@
 
     [Parameter] public EventCallback<Guid> AoConfirmar { get; set; }
 
-    /// <summary>Só a reserva ativa que ainda não começou se cancela (spec §4.2).</summary>
-    private bool PodeCancelar => Reserva.Situacao == SituacaoDaReserva.Ativa && Reserva.Inicio > Agora;
+    /// <summary>
+    /// A Equipe olhando as reservas de todo mundo (plano do 1.9, decisão 4): mostra o operador, escreve "Cancelada pelo dono"
+    /// no lugar de "Cancelada por você" e nunca oferece o cancelamento (a API só deixa o dono cancelar).
+    /// </summary>
+    [Parameter] public bool ModoDaEquipe { get; set; }
+
+    /// <summary>Só a reserva ativa que ainda não começou se cancela (spec §4.2), e só quem a olha é o dono.</summary>
+    private bool PodeCancelar => !ModoDaEquipe && Reserva.Situacao == SituacaoDaReserva.Ativa && Reserva.Inicio > Agora;
 
     private string Situacao => Reserva.Situacao switch
     {
         SituacaoDaReserva.Ativa when Reserva.Fim <= Agora => "Concluída",
         SituacaoDaReserva.Ativa when Reserva.Inicio <= Agora => "Em andamento",
         SituacaoDaReserva.Ativa => "Ativa",
-        SituacaoDaReserva.CanceladaPeloDono => "Cancelada por você",
+        SituacaoDaReserva.CanceladaPeloDono => ModoDaEquipe ? "Cancelada pelo dono" : "Cancelada por você",
         SituacaoDaReserva.CanceladaPelaEquipe => "Cancelada pela Equipe",
         SituacaoDaReserva.CanceladaPorManutencao => "Cancelada por manutenção",
         _ => Reserva.Situacao.ToString(),

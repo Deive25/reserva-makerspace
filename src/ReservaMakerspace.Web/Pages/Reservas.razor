@@ -1,0 +1,207 @@
+@page "/reservas"
+@attribute [Authorize(Roles = Papeis.Equipe)]
+@using System.Text.Json
+@using ReservaMakerspace.Contratos.Contas
+@inject HttpClient Http
+@inject Horarios Horas
+@inject NavigationManager Navegacao
+
+<PageTitle>Reservas · Reserva Makerspace</PageTitle>
+
+<h1>Reservas</h1>
+
+<div class="filtros">
+    @if (_catalogoCarregado)
+    {
+        <EscolhaDeMaquina Tipos="_tipos" Maquinas="_maquinas" MaquinaId="MaquinaNaUrl" OferecerTodas="true"
+                          AoEscolher="AoEscolherMaquina" />
+    }
+    <BuscaDePessoa Id="pessoa" Rotulo="Pessoa" PessoaId="PessoaNaUrl" RotuloDoLimpar="Todas as pessoas"
+                   AoEscolher="AoEscolherPessoa" />
+</div>
+
+@if (_erroDoCatalogo is not null)
+{
+    <p class="alerta alerta-erro" role="alert">@_erroDoCatalogo</p>
+    <button type="button" class="botao botao-secundario" @onclick="CarregarCatalogoAsync">Tentar de novo</button>
+}
+
+@if (_erro is not null)
+{
+    <p class="alerta alerta-erro" role="alert">@_erro</p>
+    <button type="button" class="botao botao-secundario" @onclick="CarregarAsync">Tentar de novo</button>
+}
+else if (_reservas is null)
+{
+    <p class="carregando" role="status">Carregando…</p>
+}
+else
+{
+    var proximas = Proximas();
+    var historico = Historico();
+    var lista = _aba == Aba.Proximas ? proximas : historico;
+
+    <div class="abas" role="group" aria-label="Quais reservas mostrar">
+        <button type="button" class="aba @(_aba == Aba.Proximas ? "ativa" : "")" aria-pressed="@(_aba == Aba.Proximas ? "true" : "false")" @onclick="() => _aba = Aba.Proximas">Próximas (@proximas.Count)</button>
+        <button type="button" class="aba @(_aba == Aba.Historico ? "ativa" : "")" aria-pressed="@(_aba == Aba.Historico ? "true" : "false")" @onclick="() => _aba = Aba.Historico">Histórico (@historico.Count)</button>
+    </div>
+
+    @if (lista.Count == 0)
+    {
+        <p class="vazio">@(_aba == Aba.Proximas ? "Nenhuma reserva próxima." : "Nenhuma reserva no histórico.")</p>
+    }
+    else
+    {
+        <ul class="lista">
+            @foreach (var reserva in lista)
+            {
+                <ItemDeReserva @key="reserva.Id" Reserva="reserva" Agora="Horas.Agora" ModoDaEquipe="true" />
+            }
+        </ul>
+    }
+}
+
+@code {
+    private enum Aba { Proximas, Historico }
+
+    private List<TipoDeEquipamentoResposta> _tipos = [];
+    private List<EquipamentoResposta> _maquinas = [];
+    private bool _catalogoCarregado;
+    private string? _erroDoCatalogo;
+
+    private List<ReservaResposta>? _reservas;
+    private string? _erro;
+    private Aba _aba = Aba.Proximas;
+    private bool _iniciou;
+    private (Guid? Maquina, Guid? Pessoa)? _pedida;
+    private int _versao;
+
+    /// <summary>A máquina do filtro (<c>/reservas?maquina=...</c>). Sem ela, todas.</summary>
+    [SupplyParameterFromQuery(Name = "maquina")]
+    public Guid? MaquinaNaUrl { get; set; }
+
+    /// <summary>A pessoa do filtro (<c>/reservas?pessoa=...</c>). Sem ela, todas.</summary>
+    [SupplyParameterFromQuery(Name = "pessoa")]
+    public Guid? PessoaNaUrl { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Um 401 leva ao login no meio de um pedido e refaz os parâmetros: sem estas travas, a página pediria tudo de novo em laço.
+        var catalogo = Task.CompletedTask;
+        if (!_iniciou)
+        {
+            _iniciou = true;
+            catalogo = CarregarCatalogoAsync();
+        }
+
+        var filtro = (MaquinaNaUrl, PessoaNaUrl);
+        if (_pedida != filtro)
+        {
+            _pedida = filtro;
+            await CarregarAsync();
+        }
+
+        await catalogo;
+    }
+
+    /// <summary>As ativas que ainda não acabaram (a em andamento inclusive), da mais próxima para a mais distante.</summary>
+    private List<ReservaResposta> Proximas() =>
+        [.. _reservas!.Where(r => EhProxima(r, Horas.Agora)).OrderBy(r => r.Inicio)];
+
+    /// <summary>As que acabaram (<c>fim</c> até o agora) e as canceladas, da mais recente para a mais antiga.</summary>
+    private List<ReservaResposta> Historico() =>
+        [.. _reservas!.Where(r => !EhProxima(r, Horas.Agora)).OrderByDescending(r => r.Inicio)];
+
+    private static bool EhProxima(ReservaResposta reserva, DateTimeOffset agora) =>
+        reserva.Situacao == SituacaoDaReserva.Ativa && reserva.Fim > agora;
+
+    private async Task CarregarCatalogoAsync()
+    {
+        _erroDoCatalogo = null;
+        try
+        {
+            var tipos = Http.GetAsync("tipos-de-equipamento");
+            var maquinas = Http.GetAsync("equipamentos");
+            using var respostaDosTipos = await tipos;
+            using var respostaDasMaquinas = await maquinas;
+            if (!respostaDosTipos.IsSuccessStatusCode || !respostaDasMaquinas.IsSuccessStatusCode)
+            {
+                _erroDoCatalogo = "Não foi possível carregar as máquinas.";
+                return;
+            }
+
+            _tipos = await respostaDosTipos.Content.ReadFromJsonAsync<List<TipoDeEquipamentoResposta>>(OpcoesDeJson.Padrao) ?? [];
+            _maquinas = await respostaDasMaquinas.Content.ReadFromJsonAsync<List<EquipamentoResposta>>(OpcoesDeJson.Padrao) ?? [];
+            _catalogoCarregado = true;
+        }
+        catch (HttpRequestException)
+        {
+            _erroDoCatalogo = ProblemaDaApi.SemConexao;
+        }
+        catch (JsonException)
+        {
+            _erroDoCatalogo = "Não foi possível carregar as máquinas.";
+        }
+    }
+
+    private async Task CarregarAsync()
+    {
+        var versao = ++_versao;
+        var rota = Montar("reservas", "equipamentoId", MaquinaNaUrl, "usuarioId", PessoaNaUrl);
+        _erro = null;
+        _reservas = null;
+        try
+        {
+            using var resposta = await Http.GetAsync(rota);
+            if (versao != _versao)
+            {
+                return; // Um filtro mais novo já saiu: esta resposta é velha.
+            }
+
+            if (!resposta.IsSuccessStatusCode)
+            {
+                _erro = (await ProblemaDaApi.LerAsync(resposta)).Mensagem;
+                return;
+            }
+
+            _reservas = await resposta.Content.ReadFromJsonAsync<List<ReservaResposta>>(OpcoesDeJson.Padrao) ?? [];
+        }
+        catch (HttpRequestException)
+        {
+            if (versao == _versao)
+            {
+                _erro = ProblemaDaApi.SemConexao;
+            }
+        }
+        catch (JsonException)
+        {
+            if (versao == _versao)
+            {
+                _erro = "Não foi possível ler as reservas.";
+            }
+        }
+    }
+
+    /// <summary>Os filtros só entram na consulta (da API) e no endereço (da página) quando escolhidos.</summary>
+    private static string Montar(string caminho, string nomeDaMaquina, Guid? maquina, string nomeDaPessoa, Guid? pessoa)
+    {
+        var consulta = new List<string>();
+        if (maquina is { } m)
+        {
+            consulta.Add($"{nomeDaMaquina}={m}");
+        }
+
+        if (pessoa is { } p)
+        {
+            consulta.Add($"{nomeDaPessoa}={p}");
+        }
+
+        return consulta.Count == 0 ? caminho : $"{caminho}?{string.Join('&', consulta)}";
+    }
+
+    private void AoEscolherMaquina(Guid? id) =>
+        Navegacao.NavigateTo(Montar("reservas", "maquina", id, "pessoa", PessoaNaUrl));
+
+    private void AoEscolherPessoa(UsuarioResposta? pessoa) =>
+        Navegacao.NavigateTo(Montar("reservas", "maquina", MaquinaNaUrl, "pessoa", pessoa?.Id));
+}

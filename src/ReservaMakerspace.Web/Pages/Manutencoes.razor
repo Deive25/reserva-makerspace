@@ -1,0 +1,276 @@
+@page "/manutencoes"
+@attribute [Authorize(Roles = Papeis.Equipe)]
+@using System.Net
+@using System.Text.Json
+@inject HttpClient Http
+@inject Horarios Horas
+@inject NavigationManager Navegacao
+
+<PageTitle>Manutenções · Reserva Makerspace</PageTitle>
+
+<h1>Manutenções</h1>
+
+@if (_erroDoCatalogo is not null)
+{
+    <p class="alerta alerta-erro" role="alert">@_erroDoCatalogo</p>
+    <button type="button" class="botao botao-secundario" @onclick="TentarCatalogoDeNovoAsync">Tentar de novo</button>
+}
+else if (!_catalogoCarregado)
+{
+    <p class="carregando" role="status">Carregando…</p>
+}
+else if (_maquina is null)
+{
+    <p class="alerta-aviso">Ainda não há máquinas cadastradas.</p>
+}
+else
+{
+    <div class="filtros">
+        <EscolhaDeMaquina Tipos="_tipos" Maquinas="_maquinas" MaquinaId="_maquina.Id" OferecerTodas="false"
+                          AoEscolher="AoEscolherMaquina" />
+    </div>
+
+    <FormularioDeManutencao Maquina="_maquina" AoRegistrar="AoRegistrarAsync" />
+
+    @if (_sucesso is not null)
+    {
+        <p class="alerta-sucesso" role="status">@_sucesso</p>
+    }
+
+    @if (_erroDoEncerramento is not null)
+    {
+        <p class="alerta alerta-erro" role="alert">@_erroDoEncerramento</p>
+    }
+
+    @if (_semConexao)
+    {
+        <p class="alerta alerta-erro" role="alert">@ProblemaDaApi.SemConexao</p>
+    }
+
+    @if (_erro is not null)
+    {
+        <p class="alerta alerta-erro" role="alert">@_erro</p>
+        <button type="button" class="botao botao-secundario" @onclick="CarregarAsync">Tentar de novo</button>
+    }
+    else if (_manutencoes is null)
+    {
+        <p class="carregando" role="status">Carregando…</p>
+    }
+    else if (_manutencoes.Count == 0)
+    {
+        <p class="vazio">Nenhuma manutenção registrada para esta máquina.</p>
+    }
+    else
+    {
+        <ul class="lista" aria-label="Manutenções da máquina">
+            @foreach (var manutencao in _manutencoes)
+            {
+                <ItemDeManutencao @key="manutencao.Id" Manutencao="manutencao" Agora="Horas.Agora" Ocupado="_encerrando"
+                                  AoConfirmar="EncerrarAsync" />
+            }
+        </ul>
+    }
+}
+
+@code {
+    private List<TipoDeEquipamentoResposta> _tipos = [];
+    private List<EquipamentoResposta> _maquinas = [];
+    private bool _catalogoCarregado;
+    private bool _catalogoTentado;
+    private string? _erroDoCatalogo;
+
+    private EquipamentoResposta? _maquina;
+    private (Guid? Id, bool Pedida)? _pedida;
+    private List<ManutencaoResposta>? _manutencoes;
+    private string? _erro;
+    private int _versao;
+    private int _geracaoDaMaquina; // Sobe a cada troca de máquina: o encerramento que sai antes da troca não escreve na tela da nova.
+
+    private bool _encerrando;
+    private bool _semConexao;
+    private string? _sucesso;
+    private string? _erroDoEncerramento;
+
+    /// <summary>A máquina da URL (<c>/manutencoes?maquina=...</c>). Sem ela, abre a primeira ativa, como a agenda.</summary>
+    [SupplyParameterFromQuery(Name = "maquina")]
+    public Guid? MaquinaNaUrl { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Um 401 leva ao login no meio de um pedido e refaz os parâmetros: sem estas travas, a página pediria tudo de novo em laço.
+        if (!_catalogoTentado)
+        {
+            _catalogoTentado = true;
+            await CarregarCatalogoAsync();
+        }
+
+        if (!_catalogoCarregado)
+        {
+            return;
+        }
+
+        var maquina = _maquinas.FirstOrDefault(m => m.Id == MaquinaNaUrl)
+            ?? _maquinas.FirstOrDefault(m => m.Ativo)
+            ?? _maquinas.FirstOrDefault();
+        if (_pedida == (maquina?.Id, true))
+        {
+            return;
+        }
+
+        _pedida = (maquina?.Id, true);
+        _geracaoDaMaquina++;
+        _maquina = maquina;
+        _manutencoes = null;
+        _erro = null;
+        _sucesso = null;
+        _erroDoEncerramento = null;
+        _semConexao = false;
+        if (_maquina is not null)
+        {
+            await CarregarAsync();
+        }
+    }
+
+    /// <summary>
+    /// O botão "Tentar de novo" do erro do catálogo. As travas só valem para os parâmetros que mudam sozinhos (o laço depois de
+    /// um 401); um clique é uma ordem explícita e as solta.
+    /// </summary>
+    private async Task TentarCatalogoDeNovoAsync()
+    {
+        _catalogoTentado = false;
+        _erroDoCatalogo = null;
+        _pedida = null;
+        await OnParametersSetAsync();
+    }
+
+    private async Task CarregarCatalogoAsync()
+    {
+        try
+        {
+            var tipos = Http.GetAsync("tipos-de-equipamento");
+            var maquinas = Http.GetAsync("equipamentos");
+            using var respostaDosTipos = await tipos;
+            using var respostaDasMaquinas = await maquinas;
+            if (!respostaDosTipos.IsSuccessStatusCode || !respostaDasMaquinas.IsSuccessStatusCode)
+            {
+                _erroDoCatalogo = "Não foi possível carregar as máquinas.";
+                return;
+            }
+
+            _tipos = await respostaDosTipos.Content.ReadFromJsonAsync<List<TipoDeEquipamentoResposta>>(OpcoesDeJson.Padrao) ?? [];
+            _maquinas = await respostaDasMaquinas.Content.ReadFromJsonAsync<List<EquipamentoResposta>>(OpcoesDeJson.Padrao) ?? [];
+            _catalogoCarregado = true;
+        }
+        catch (HttpRequestException)
+        {
+            _erroDoCatalogo = ProblemaDaApi.SemConexao;
+        }
+        catch (JsonException)
+        {
+            _erroDoCatalogo = "Não foi possível carregar as máquinas.";
+        }
+    }
+
+    private async Task CarregarAsync()
+    {
+        var versao = ++_versao;
+        var maquina = _maquina!;
+        _erro = null;
+        try
+        {
+            using var resposta = await Http.GetAsync($"equipamentos/{maquina.Id}/manutencoes");
+            if (versao != _versao)
+            {
+                return; // Uma máquina mais nova já foi pedida: esta resposta é velha.
+            }
+
+            if (!resposta.IsSuccessStatusCode)
+            {
+                _manutencoes = null;
+                _erro = (await ProblemaDaApi.LerAsync(resposta)).Mensagem;
+                return;
+            }
+
+            _manutencoes = await resposta.Content.ReadFromJsonAsync<List<ManutencaoResposta>>(OpcoesDeJson.Padrao) ?? [];
+        }
+        catch (HttpRequestException)
+        {
+            if (versao == _versao)
+            {
+                _manutencoes = null;
+                _erro = ProblemaDaApi.SemConexao;
+            }
+        }
+        catch (JsonException)
+        {
+            if (versao == _versao)
+            {
+                _manutencoes = null;
+                _erro = "Não foi possível ler as manutenções.";
+            }
+        }
+    }
+
+    /// <summary>Uma manutenção nova foi registrada: a frase do encerramento anterior sai, para a tela não ficar com dois sucessos.</summary>
+    private async Task AoRegistrarAsync()
+    {
+        _sucesso = null;
+        _erroDoEncerramento = null;
+        await CarregarAsync();
+    }
+
+    private async Task EncerrarAsync(Guid id)
+    {
+        if (_encerrando)
+        {
+            return;
+        }
+
+        _encerrando = true;
+        _sucesso = null;
+        _erroDoEncerramento = null;
+        _semConexao = false;
+        var geracao = _geracaoDaMaquina;
+        try
+        {
+            using var resposta = await Http.PostAsync($"manutencoes/{id}/encerramento", content: null);
+            if (resposta.IsSuccessStatusCode)
+            {
+                if (geracao != _geracaoDaMaquina)
+                {
+                    return; // A Equipe trocou de máquina no meio do pedido: a frase e a lista seriam da máquina anterior.
+                }
+
+                _sucesso = "Manutenção encerrada.";
+                await CarregarAsync();
+                return;
+            }
+
+            var problema = await ProblemaDaApi.LerAsync(resposta);
+            if (geracao != _geracaoDaMaquina)
+            {
+                return;
+            }
+
+            _erroDoEncerramento = problema.Mensagem;
+            if (problema.Status == HttpStatusCode.Conflict || problema.Status == HttpStatusCode.NotFound)
+            {
+                await CarregarAsync(); // Já acabou ou já foi cancelada: a lista na tela estava velha.
+            }
+        }
+        catch (HttpRequestException)
+        {
+            if (geracao == _geracaoDaMaquina)
+            {
+                _semConexao = true;
+            }
+        }
+        finally
+        {
+            _encerrando = false;
+        }
+    }
+
+    private void AoEscolherMaquina(Guid? id) =>
+        Navegacao.NavigateTo(id is { } escolhida ? $"manutencoes?maquina={escolhida}" : "manutencoes");
+}

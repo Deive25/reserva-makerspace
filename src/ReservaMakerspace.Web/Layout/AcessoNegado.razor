@@ -1,0 +1,27 @@
+@inject AuthenticationStateProvider Autenticacao
+
+@* O NotAuthorized do roteador separa os dois casos: quem não entrou vai ao login (como no 1.8); quem entrou sem o papel
+   da página vê o aviso "sem acesso". *@
+@if (_carregado)
+{
+    @if (_entrou)
+    {
+        <SemAcesso />
+    }
+    else
+    {
+        <RedirecionarParaLogin />
+    }
+}
+
+@code {
+    private bool _carregado;
+    private bool _entrou;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await Autenticacao.GetAuthenticationStateAsync();
+        _entrou = estado.User.Identity?.IsAuthenticated == true;
+        _carregado = true;
+    }
+}

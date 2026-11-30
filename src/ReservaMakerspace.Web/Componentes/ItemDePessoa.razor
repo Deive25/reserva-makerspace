@@ -1,0 +1,105 @@
+@using ReservaMakerspace.Contratos.Contas
+@* Uma pessoa da lista da Coordenação (plano do 1.9, decisão 8): nome, e-mail, papel atual e o seletor de papel com "Salvar", que só
+   liga quando o papel mudou. Mudar o próprio papel pede a confirmação no próprio item. Quem pede à API é a página. *@
+<li class="item">
+    <div class="quem">
+        <div>
+            <span class="nome">@Pessoa.Nome@(EhVoce ? " (você)" : "")</span>
+            <span class="email">@Pessoa.Email</span>
+        </div>
+        <span class="chip @ClasseDoPapel">@Rotulo(Pessoa.Papel)</span>
+    </div>
+
+    @if (!_confirmando)
+    {
+        <div class="troca">
+            <div class="campo">
+                <label for="@IdDoSeletor">Papel<span class="so-leitor"> de @Pessoa.Nome</span></label>
+                <select id="@IdDoSeletor" disabled="@Ocupado" @onchange="AoMudarPapel">
+                    @foreach (var papel in Papeis)
+                    {
+                        <option value="@papel" selected="@(papel == _escolhido)">@Rotulo(papel)</option>
+                    }
+                </select>
+            </div>
+            <button type="button" class="botao" disabled="@(!Mudou || Ocupado)" @onclick="SalvarAsync">Salvar</button>
+        </div>
+    }
+    else
+    {
+        <div class="confirmacao" role="group" aria-label="Confirmar a mudança do seu papel">
+            <p>Você deixa de ser @Rotulo(Pessoa.Papel) e perde o acesso a esta página.</p>
+            <button type="button" class="botao" disabled="@Ocupado" @onclick="ConfirmarAsync">Sim, mudar meu papel</button>
+            <button type="button" class="botao botao-secundario" disabled="@Ocupado" @onclick="() => _confirmando = false">Voltar</button>
+        </div>
+    }
+</li>
+
+@code {
+    private static readonly Papel[] Papeis = [Papel.Usuario, Papel.Equipe, Papel.Coordenacao];
+
+    private Papel _escolhido;
+    private Papel _papelVisto;
+    private bool _confirmando;
+
+    [Parameter, EditorRequired] public UsuarioResposta Pessoa { get; set; } = default!;
+
+    /// <summary>É a pessoa que está logada: mudar o papel dela pede confirmação, e a página atualiza a sessão.</summary>
+    [Parameter] public bool EhVoce { get; set; }
+
+    /// <summary>Há um pedido no ar: o seletor e os botões ficam desligados.</summary>
+    [Parameter] public bool Ocupado { get; set; }
+
+    /// <summary>O papel escolhido, já confirmado quando é o da própria pessoa.</summary>
+    [Parameter] public EventCallback<Papel> AoSalvar { get; set; }
+
+    /// <summary>O texto do papel, com acento: "Usuário", "Equipe", "Coordenação" (o nome do enum não tem acento).</summary>
+    public static string Rotulo(Papel papel) => papel switch
+    {
+        Papel.Usuario => "Usuário",
+        Papel.Equipe => "Equipe",
+        _ => "Coordenação",
+    };
+
+    private string IdDoSeletor => "papel-" + Pessoa.Id;
+
+    private bool Mudou => _escolhido != Pessoa.Papel;
+
+    private string ClasseDoPapel => Pessoa.Papel == Papel.Usuario ? "neutra" : "ativa";
+
+    protected override void OnParametersSet()
+    {
+        // A linha foi atualizada (200): o seletor passa a mostrar o papel novo.
+        if (Pessoa.Papel != _papelVisto)
+        {
+            _papelVisto = Pessoa.Papel;
+            _escolhido = Pessoa.Papel;
+            _confirmando = false;
+        }
+    }
+
+    private void AoMudarPapel(ChangeEventArgs evento)
+    {
+        if (Enum.TryParse<Papel>(evento.Value?.ToString(), out var papel))
+        {
+            _escolhido = papel;
+        }
+    }
+
+    private async Task SalvarAsync()
+    {
+        if (EhVoce)
+        {
+            _confirmando = true;
+            return;
+        }
+
+        await AoSalvar.InvokeAsync(_escolhido);
+    }
+
+    private async Task ConfirmarAsync()
+    {
+        await AoSalvar.InvokeAsync(_escolhido);
+        _confirmando = false;
+    }
+}

@@ -1,0 +1,200 @@
+@using System.ComponentModel.DataAnnotations
+@using System.Net
+@inject HttpClient Http
+
+@* Registra uma manutenção da máquina escolhida (plano do 1.9, decisão 6). "Agora (parar a máquina)" sai sem o campo inicio e a
+   API usa o relógio dela; "Num horário" manda o início digitado, lido como horário de São Paulo. *@
+<section class="painel" aria-labelledby="titulo-manutencao">
+    <h2 id="titulo-manutencao">Registrar manutenção</h2>
+
+    <EditForm Model="_modelo" OnValidSubmit="EnviarAsync" novalidate>
+        <DataAnnotationsValidator />
+
+        <p class="maquina-escolhida">@Maquina.Nome@(Maquina.Ativo ? "" : " (inativa)")</p>
+
+        <fieldset class="campo">
+            <legend>Começa</legend>
+            <div class="opcao">
+                <input type="radio" id="comeca-agora" name="comeca" checked="@(!_modelo.NumHorario)" @onchange="() => _modelo.NumHorario = false" />
+                <label for="comeca-agora">Agora (parar a máquina)</label>
+            </div>
+            <div class="opcao">
+                <input type="radio" id="comeca-horario" name="comeca" checked="@_modelo.NumHorario" @onchange="() => _modelo.NumHorario = true" />
+                <label for="comeca-horario">Num horário</label>
+            </div>
+        </fieldset>
+
+        @if (_modelo.NumHorario)
+        {
+            <div class="campo">
+                <label for="inicio">Início</label>
+                <InputDate id="inicio" Type="InputDateType.DateTimeLocal" @bind-Value="_modelo.Inicio" />
+                <ValidationMessage For="() => _modelo.Inicio" />
+                @Erro("inicio")
+            </div>
+        }
+
+        <div class="campo">
+            <label for="fim">Fim</label>
+            <InputDate id="fim" Type="InputDateType.DateTimeLocal" @bind-Value="_modelo.Fim" />
+            <ValidationMessage For="() => _modelo.Fim" />
+            @Erro("fim")
+        </div>
+
+        <div class="campo">
+            <label for="motivo">Motivo</label>
+            <InputTextArea id="motivo" @bind-Value="_modelo.Motivo" rows="2" />
+            <ValidationMessage For="() => _modelo.Motivo" />
+            @Erro("motivo")
+        </div>
+
+        <p class="aviso">Registrar cancela toda reserva ativa no intervalo, inclusive a em andamento.</p>
+
+        @foreach (var erro in ErrosSemCampo())
+        {
+            <p class="validation-message" role="alert">@erro</p>
+        }
+
+        <button type="submit" class="botao" disabled="@_enviando">@(_enviando ? "Enviando…" : "Registrar")</button>
+    </EditForm>
+
+    @if (_sucesso)
+    {
+        <p class="alerta-sucesso" role="status">
+            Manutenção registrada.
+            <a href="reservas?maquina=@_maquinaDoSucesso">Ver as reservas desta máquina</a>
+        </p>
+    }
+
+    @if (_semConexao)
+    {
+        <p class="alerta alerta-erro" role="alert">@ProblemaDaApi.SemConexao</p>
+    }
+
+    @if (_problema is not null && MostrarAlerta)
+    {
+        <p class="alerta alerta-erro" role="alert">@_problema.Mensagem</p>
+    }
+</section>
+
+@code {
+    /// <summary>
+    /// O início é opcional no contrato (sem ele, é agora); aqui só vira obrigatório quando se escolhe "Num horário". É um atributo
+    /// (e não <c>IValidatableObject</c>) para a mensagem sair junto com as dos outros campos, e não só depois delas.
+    /// </summary>
+    private sealed class InicioQuandoNumHorarioAttribute : ValidationAttribute
+    {
+        protected override ValidationResult? IsValid(object? valor, ValidationContext contexto) =>
+            contexto.ObjectInstance is ModeloDaManutencao { NumHorario: true } && valor is null
+                ? new ValidationResult("Informe o início.", [nameof(ModeloDaManutencao.Inicio)])
+                : ValidationResult.Success;
+    }
+
+    public sealed class ModeloDaManutencao
+    {
+        public bool NumHorario { get; set; }
+
+        [InicioQuandoNumHorario]
+        public DateTime? Inicio { get; set; }
+
+        // As mensagens são as mesmas do PedidoDeManutencao dos Contratos: o navegador e a API dizem a mesma coisa.
+        [Required(ErrorMessage = "Informe o fim.")]
+        public DateTime? Fim { get; set; }
+
+        [Required(ErrorMessage = "Informe o motivo.")]
+        [StringLength(500, ErrorMessage = "O motivo pode ter até 500 caracteres.")]
+        public string Motivo { get; set; } = "";
+    }
+
+    private static readonly string[] CamposDoFormulario = ["inicio", "fim", "motivo"];
+
+    private ModeloDaManutencao _modelo = new();
+    private ProblemaDaApi? _problema;
+    private bool _sucesso;
+    private bool _semConexao;
+    private bool _enviando;
+    private Guid _maquinaVista;
+    private Guid _maquinaDoSucesso;
+
+    /// <summary>A máquina escolhida na página: o pedido sai com o id dela. Uma máquina inativa também aceita manutenção.</summary>
+    [Parameter, EditorRequired] public EquipamentoResposta Maquina { get; set; } = default!;
+
+    /// <summary>A manutenção foi registrada (201): a página lê a lista de novo.</summary>
+    [Parameter] public EventCallback AoRegistrar { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Maquina.Id != _maquinaVista)
+        {
+            // As mensagens são de um pedido para a máquina anterior (e o link do sucesso apontaria para ela).
+            _maquinaVista = Maquina.Id;
+            _problema = null;
+            _sucesso = false;
+            _semConexao = false;
+        }
+    }
+
+    private bool MostrarAlerta => _problema is not null && (_problema.Status != HttpStatusCode.BadRequest || _problema.Erros.Count == 0);
+
+    private RenderFragment? Erro(string campo) => builder =>
+    {
+        if (_problema is { Status: HttpStatusCode.BadRequest } p && p.Erros.TryGetValue(campo, out var mensagens))
+        {
+            foreach (var mensagem in mensagens)
+            {
+                builder.OpenElement(0, "p");
+                builder.AddAttribute(1, "class", "validation-message");
+                builder.AddContent(2, mensagem);
+                builder.CloseElement();
+            }
+        }
+    };
+
+    /// <summary>Os erros do 400 de um campo que o formulário não mostra.</summary>
+    private IEnumerable<string> ErrosSemCampo() =>
+        _problema is { Status: HttpStatusCode.BadRequest } p
+            ? p.Erros.Where(e => !CamposDoFormulario.Contains(e.Key, StringComparer.OrdinalIgnoreCase)).SelectMany(e => e.Value)
+            : [];
+
+    private async Task EnviarAsync()
+    {
+        if (_enviando)
+        {
+            return; // O botão já fica desligado, mas o Enter no campo ainda envia o formulário: um pedido por vez.
+        }
+
+        _enviando = true;
+        _problema = null;
+        _sucesso = false;
+        _semConexao = false;
+        var maquinaId = Maquina.Id;
+        try
+        {
+            var fim = Horarios.DeSaoPaulo(_modelo.Fim!.Value);
+            var motivo = _modelo.Motivo.Trim();
+            // Sem inicio no JSON (e não "inicio": null): a API entende "agora" pelo campo ausente.
+            object corpo = _modelo.NumHorario
+                ? new { inicio = Horarios.DeSaoPaulo(_modelo.Inicio!.Value), fim, motivo }
+                : new { fim, motivo };
+            using var resposta = await Http.PostAsJsonAsync($"equipamentos/{maquinaId}/manutencoes", corpo, OpcoesDeJson.Padrao);
+            if (resposta.IsSuccessStatusCode)
+            {
+                _sucesso = true;
+                _maquinaDoSucesso = maquinaId;
+                _modelo = new ModeloDaManutencao();
+                await AoRegistrar.InvokeAsync();
+                return;
+            }
+
+            _problema = await ProblemaDaApi.LerAsync(resposta);
+        }
+        catch (HttpRequestException)
+        {
+            _semConexao = true;
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+}

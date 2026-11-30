@@ -1,0 +1,385 @@
+@page "/treinamentos"
+@attribute [Authorize(Roles = Papeis.Equipe)]
+@using System.ComponentModel.DataAnnotations
+@using System.Net
+@using System.Security.Claims
+@using System.Text.Json
+@using ReservaMakerspace.Contratos.Contas
+@using ReservaMakerspace.Contratos.Treinamentos
+@inject HttpClient Http
+@inject NavigationManager Navegacao
+@inject AuthenticationStateProvider Autenticacao
+
+<PageTitle>Treinamentos · Reserva Makerspace</PageTitle>
+
+<h1>Treinamentos</h1>
+
+<div class="filtros">
+    <BuscaDePessoa Id="pessoa" Rotulo="Pessoa" PessoaId="PessoaNaUrl" RotuloDoLimpar="Trocar" AoEscolher="AoEscolherPessoa" />
+</div>
+
+@if (PessoaNaUrl is null)
+{
+    <p class="vazio">Escolha uma pessoa para ver e registrar os treinamentos dela.</p>
+}
+else
+{
+    <section class="registro" aria-labelledby="titulo-registro">
+        <h2 id="titulo-registro">Registrar treinamento</h2>
+
+        @if (PessoaNaUrl == _euId)
+        {
+            <p class="alerta-aviso" role="status">Ninguém pode registrar o próprio treinamento.</p>
+        }
+        else if (_erroDosTipos is not null)
+        {
+            <p class="alerta alerta-erro" role="alert">@_erroDosTipos</p>
+            <button type="button" class="botao botao-secundario" @onclick="TentarTiposDeNovoAsync">Tentar de novo</button>
+        }
+        else
+        {
+            <EditForm Model="_modelo" OnValidSubmit="RegistrarAsync" novalidate>
+                <DataAnnotationsValidator />
+                <div class="campo">
+                    <label for="tipo">Tipo de equipamento</label>
+                    <InputSelect id="tipo" @bind-Value="_modelo.TipoId">
+                        <option value="">Escolha o tipo</option>
+                        @foreach (var tipo in _tipos)
+                        {
+                            <option value="@tipo.Id">@tipo.Nome</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="() => _modelo.TipoId" />
+                    @Erros("tipoId")
+                </div>
+
+                @foreach (var erro in ErrosSemCampo())
+                {
+                    <p class="validation-message" role="alert">@erro</p>
+                }
+
+                <button type="submit" class="botao" disabled="@_enviando">@(_enviando ? "Enviando…" : "Registrar")</button>
+            </EditForm>
+        }
+
+        @if (_problemaDoRegistro is not null && MostrarAlertaDoRegistro)
+        {
+            <p class="alerta alerta-erro" role="alert">@_problemaDoRegistro.Mensagem</p>
+        }
+    </section>
+
+    @if (_sucesso is not null)
+    {
+        <p class="alerta-sucesso" role="status">@_sucesso</p>
+    }
+
+    @if (_erroDaRevogacao is not null)
+    {
+        <p class="alerta alerta-erro" role="alert">@_erroDaRevogacao</p>
+    }
+
+    @if (_semConexao)
+    {
+        <p class="alerta alerta-erro" role="alert">@ProblemaDaApi.SemConexao</p>
+    }
+
+    @if (_erro is not null)
+    {
+        <p class="alerta alerta-erro" role="alert">@_erro</p>
+        <button type="button" class="botao botao-secundario" @onclick="CarregarAsync">Tentar de novo</button>
+    }
+    else if (_treinamentos is null)
+    {
+        <p class="carregando" role="status">Carregando…</p>
+    }
+    else if (_treinamentos.Count == 0)
+    {
+        <p class="vazio">Nenhum treinamento registrado para esta pessoa.</p>
+    }
+    else
+    {
+        <ul class="lista" aria-label="Treinamentos da pessoa">
+            @foreach (var treinamento in _treinamentos)
+            {
+                var atual = treinamento;
+                <ItemDeTreinamento @key="atual.Id" Treinamento="atual" Ocupado="_enviando"
+                                   AoRevogar="@(motivo => RevogarAsync(atual, motivo))" />
+            }
+        </ul>
+    }
+}
+
+@code {
+    public sealed class ModeloDoTreinamento
+    {
+        // A mesma mensagem do PedidoDeTreinamento dos Contratos: o navegador e a API dizem a mesma coisa.
+        [Required(ErrorMessage = "Informe o tipo de equipamento.")]
+        public Guid? TipoId { get; set; }
+    }
+
+    private ModeloDoTreinamento _modelo = new();
+    private List<TipoDeEquipamentoResposta> _tipos = [];
+    private bool _tiposTentados;
+    private string? _erroDosTipos;
+
+    private List<TreinamentoResposta>? _treinamentos;
+    private string? _erro;
+    private Guid? _pedida;
+    private int _geracaoDaPessoa; // Sobe a cada troca de pessoa: o pedido que sai antes da troca não escreve na tela da pessoa nova.
+    private int _versao;
+    private Guid? _euId;
+
+    private bool _enviando;
+    private bool _semConexao;
+    private string? _sucesso;
+    private string? _erroDaRevogacao;
+    private ProblemaDaApi? _problemaDoRegistro;
+
+    /// <summary>A pessoa da URL (<c>/treinamentos?pessoa=...</c>). Sem ela, só a busca.</summary>
+    [SupplyParameterFromQuery(Name = "pessoa")]
+    public Guid? PessoaNaUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await Autenticacao.GetAuthenticationStateAsync();
+        _euId = Guid.TryParse(estado.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Um 401 leva ao login no meio de um pedido e refaz os parâmetros: sem esta trava, a página pediria tudo de novo em laço.
+        if (_pedida == PessoaNaUrl && _iniciou)
+        {
+            return;
+        }
+
+        _iniciou = true;
+        _pedida = PessoaNaUrl;
+        _geracaoDaPessoa++;
+        _treinamentos = null;
+        _erro = null;
+        LimparMensagens();
+        _modelo = new ModeloDoTreinamento();
+        if (PessoaNaUrl is null)
+        {
+            return;
+        }
+
+        var tipos = Task.CompletedTask;
+        if (!_tiposTentados)
+        {
+            _tiposTentados = true;
+            tipos = CarregarTiposAsync();
+        }
+
+        await CarregarAsync();
+        await tipos;
+    }
+
+    private bool _iniciou;
+
+    private void LimparMensagens()
+    {
+        _sucesso = null;
+        _erroDaRevogacao = null;
+        _problemaDoRegistro = null;
+        _semConexao = false;
+    }
+
+    private async Task TentarTiposDeNovoAsync()
+    {
+        _erroDosTipos = null;
+        await CarregarTiposAsync();
+    }
+
+    private async Task CarregarTiposAsync()
+    {
+        try
+        {
+            using var resposta = await Http.GetAsync("tipos-de-equipamento");
+            if (!resposta.IsSuccessStatusCode)
+            {
+                _erroDosTipos = "Não foi possível carregar os tipos de equipamento.";
+                return;
+            }
+
+            _tipos = await resposta.Content.ReadFromJsonAsync<List<TipoDeEquipamentoResposta>>(OpcoesDeJson.Padrao) ?? [];
+        }
+        catch (HttpRequestException)
+        {
+            _erroDosTipos = ProblemaDaApi.SemConexao;
+        }
+        catch (JsonException)
+        {
+            _erroDosTipos = "Não foi possível carregar os tipos de equipamento.";
+        }
+    }
+
+    private async Task CarregarAsync()
+    {
+        var versao = ++_versao;
+        var pessoa = PessoaNaUrl;
+        _erro = null;
+        try
+        {
+            using var resposta = await Http.GetAsync($"treinamentos?usuarioId={pessoa}");
+            if (versao != _versao)
+            {
+                return; // Uma pessoa mais nova já foi pedida: esta resposta é velha.
+            }
+
+            if (!resposta.IsSuccessStatusCode)
+            {
+                _treinamentos = null;
+                _erro = (await ProblemaDaApi.LerAsync(resposta)).Mensagem;
+                return;
+            }
+
+            _treinamentos = await resposta.Content.ReadFromJsonAsync<List<TreinamentoResposta>>(OpcoesDeJson.Padrao) ?? [];
+        }
+        catch (HttpRequestException)
+        {
+            if (versao == _versao)
+            {
+                _treinamentos = null;
+                _erro = ProblemaDaApi.SemConexao;
+            }
+        }
+        catch (JsonException)
+        {
+            if (versao == _versao)
+            {
+                _treinamentos = null;
+                _erro = "Não foi possível ler os treinamentos.";
+            }
+        }
+    }
+
+    private async Task RegistrarAsync()
+    {
+        if (_enviando)
+        {
+            return; // O Enter no campo ainda envia o formulário com o botão desligado: um pedido por vez.
+        }
+
+        _enviando = true;
+        LimparMensagens();
+        var geracao = _geracaoDaPessoa;
+        try
+        {
+            var pedido = new PedidoDeTreinamento { UsuarioId = PessoaNaUrl, TipoId = _modelo.TipoId };
+            using var resposta = await Http.PostAsJsonAsync("treinamentos", pedido, OpcoesDeJson.Padrao);
+            if (resposta.IsSuccessStatusCode)
+            {
+                var criado = (await resposta.Content.ReadFromJsonAsync<TreinamentoResposta>(OpcoesDeJson.Padrao))!;
+                if (geracao != _geracaoDaPessoa)
+                {
+                    return; // A Equipe trocou de pessoa no meio do pedido: a frase e a lista seriam da pessoa anterior.
+                }
+
+                _sucesso = $"Treinamento de {criado.UsuarioNome} em {criado.TipoNome} registrado, válido até {FormatadorEmPortugues.Data(Horarios.ParaSaoPaulo(criado.ValidoAte))}.";
+                _modelo = new ModeloDoTreinamento();
+                await CarregarAsync();
+                return;
+            }
+
+            var problemaDoRegistro = await ProblemaDaApi.LerAsync(resposta);
+            if (geracao == _geracaoDaPessoa)
+            {
+                _problemaDoRegistro = problemaDoRegistro;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            if (geracao == _geracaoDaPessoa)
+            {
+                _semConexao = true;
+            }
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+
+    private async Task RevogarAsync(TreinamentoResposta treinamento, string motivo)
+    {
+        if (_enviando)
+        {
+            return;
+        }
+
+        _enviando = true;
+        LimparMensagens();
+        var geracao = _geracaoDaPessoa;
+        try
+        {
+            using var resposta = await Http.PostAsJsonAsync(
+                $"treinamentos/{treinamento.Id}/revogacao", new PedidoDeRevogacao { Motivo = motivo }, OpcoesDeJson.Padrao);
+            if (resposta.IsSuccessStatusCode)
+            {
+                if (geracao != _geracaoDaPessoa)
+                {
+                    return; // A Equipe trocou de pessoa no meio do pedido: a frase e a lista seriam da pessoa anterior.
+                }
+
+                _sucesso = $"Treinamento de {treinamento.UsuarioNome} em {treinamento.TipoNome} revogado.";
+                await CarregarAsync();
+                return;
+            }
+
+            var problema = await ProblemaDaApi.LerAsync(resposta);
+            if (geracao != _geracaoDaPessoa)
+            {
+                return;
+            }
+
+            _erroDaRevogacao = problema.Status == HttpStatusCode.BadRequest && problema.Erros.Count > 0
+                ? string.Join(" ", problema.Erros.SelectMany(e => e.Value))
+                : problema.Mensagem;
+            if (problema.Status == HttpStatusCode.Conflict || problema.Status == HttpStatusCode.NotFound)
+            {
+                await CarregarAsync(); // Já revogado, já vencido ou apagado: a lista na tela estava velha.
+            }
+        }
+        catch (HttpRequestException)
+        {
+            if (geracao == _geracaoDaPessoa)
+            {
+                _semConexao = true;
+            }
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+
+    /// <summary>Os erros do 400 de um campo que o formulário não mostra (a pessoa, por exemplo).</summary>
+    private IEnumerable<string> ErrosSemCampo() =>
+        _problemaDoRegistro is { Status: HttpStatusCode.BadRequest } p
+            ? p.Erros.Where(e => !string.Equals(e.Key, "tipoId", StringComparison.OrdinalIgnoreCase)).SelectMany(e => e.Value)
+            : [];
+
+    /// <summary>Só o 400 com <c>errors</c> vai para os campos; os outros códigos (e o 400 sem lista) mostram o <c>detail</c>.</summary>
+    private bool MostrarAlertaDoRegistro =>
+        _problemaDoRegistro is not null
+        && (_problemaDoRegistro.Status != HttpStatusCode.BadRequest || _problemaDoRegistro.Erros.Count == 0);
+
+    private RenderFragment? Erros(string campo) => builder =>
+    {
+        if (_problemaDoRegistro is { Status: HttpStatusCode.BadRequest } p && p.Erros.TryGetValue(campo, out var mensagens))
+        {
+            foreach (var mensagem in mensagens)
+            {
+                builder.OpenElement(0, "p");
+                builder.AddAttribute(1, "class", "validation-message");
+                builder.AddContent(2, mensagem);
+                builder.CloseElement();
+            }
+        }
+    };
+
+    private void AoEscolherPessoa(UsuarioResposta? pessoa) =>
+        Navegacao.NavigateTo(pessoa is null ? "treinamentos" : $"treinamentos?pessoa={pessoa.Id}");
+}

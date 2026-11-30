@@ -1,0 +1,173 @@
+@page "/pessoas"
+@attribute [Authorize(Roles = Papeis.Coordenacao)]
+@using System.Net
+@using System.Security.Claims
+@using System.Text.Json
+@using ReservaMakerspace.Contratos.Contas
+@inject HttpClient Http
+@inject AuthenticationStateProvider Autenticacao
+@inject ServicoDeSessao Sessao
+
+<PageTitle>Pessoas · Reserva Makerspace</PageTitle>
+
+<h1>Pessoas</h1>
+
+@if (_erroDaLista is not null)
+{
+    <p class="alerta alerta-erro" role="alert">@_erroDaLista</p>
+    <button type="button" class="botao botao-secundario" @onclick="CarregarAsync">Tentar de novo</button>
+}
+else if (_pessoas is null)
+{
+    <p class="carregando" role="status">Carregando…</p>
+}
+else
+{
+    <div class="filtro">
+        <label for="filtro">Filtrar por nome ou e-mail</label>
+        <input id="filtro" type="search" autocomplete="off" placeholder="Nome ou e-mail" value="@_filtro" @oninput="AoDigitar" />
+    </div>
+
+    @if (_sucesso is not null)
+    {
+        <p class="alerta-sucesso" role="status">@_sucesso</p>
+    }
+
+    @if (_erroDoPedido is not null)
+    {
+        <p class="alerta alerta-erro" role="alert">@_erroDoPedido</p>
+    }
+
+    @if (_semConexao)
+    {
+        <p class="alerta alerta-erro" role="alert">@ProblemaDaApi.SemConexao</p>
+    }
+
+    var visiveis = BuscaDePessoa.Filtrar(_pessoas, _filtro).ToList();
+
+    @if (visiveis.Count == 0)
+    {
+        <p class="vazio" role="status">@(_pessoas.Count == 0 ? "Nenhuma pessoa cadastrada." : "Ninguém encontrado.")</p>
+    }
+    else
+    {
+        <ul class="pessoas" aria-label="Pessoas">
+            @foreach (var pessoa in visiveis)
+            {
+                <ItemDePessoa @key="(pessoa.Id, _geracao)" Pessoa="pessoa" EhVoce="pessoa.Id == _euId" Ocupado="_salvando"
+                              AoSalvar="@((Papel papel) => AlterarAsync(pessoa, papel))" />
+            }
+        </ul>
+    }
+}
+
+@code {
+    private List<UsuarioResposta>? _pessoas;
+    private string? _erroDaLista;
+    private string _filtro = "";
+    private Guid? _euId;
+
+    private bool _salvando;
+    private bool _semConexao;
+    private string? _sucesso;
+    private string? _erroDoPedido;
+
+    /// <summary>Sobe a cada pedido recusado: as linhas são refeitas e o seletor volta ao papel atual de cada pessoa.</summary>
+    private int _geracao;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await Autenticacao.GetAuthenticationStateAsync();
+        _euId = Guid.TryParse(estado.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        _erroDaLista = null;
+        try
+        {
+            using var resposta = await Http.GetAsync("usuarios");
+            if (!resposta.IsSuccessStatusCode)
+            {
+                _erroDaLista = (await ProblemaDaApi.LerAsync(resposta)).Mensagem;
+                return;
+            }
+
+            _pessoas = await resposta.Content.ReadFromJsonAsync<List<UsuarioResposta>>(OpcoesDeJson.Padrao) ?? [];
+        }
+        catch (HttpRequestException)
+        {
+            _erroDaLista = ProblemaDaApi.SemConexao;
+        }
+        catch (JsonException)
+        {
+            _erroDaLista = "Não foi possível ler a lista de pessoas.";
+        }
+    }
+
+    private void AoDigitar(ChangeEventArgs evento) => _filtro = evento.Value?.ToString() ?? "";
+
+    private async Task AlterarAsync(UsuarioResposta pessoa, Papel papel)
+    {
+        if (_salvando)
+        {
+            return;
+        }
+
+        _salvando = true;
+        _sucesso = null;
+        _erroDoPedido = null;
+        _semConexao = false;
+        try
+        {
+            using var resposta = await Http.PutAsJsonAsync($"usuarios/{pessoa.Id}/papel", new PedidoDePapel { Papel = papel }, OpcoesDeJson.Padrao);
+            if (resposta.IsSuccessStatusCode)
+            {
+                var atualizada = await LerPessoaAsync(resposta) ?? pessoa with { Papel = papel };
+                var indice = _pessoas!.FindIndex(p => p.Id == atualizada.Id);
+                if (indice >= 0)
+                {
+                    _pessoas[indice] = atualizada;
+                }
+
+                _sucesso = $"{atualizada.Nome} agora é {ItemDePessoa.Rotulo(atualizada.Papel)}.";
+                if (atualizada.Id == _euId)
+                {
+                    // A API lê o papel do banco a cada pedido: o menu e as páginas precisam acompanhar a mudança.
+                    await Sessao.AtualizarUsuarioAsync(atualizada);
+                }
+
+                return;
+            }
+
+            var problema = await ProblemaDaApi.LerAsync(resposta);
+            _erroDoPedido = problema.Mensagem;
+            _geracao++; // O seletor volta ao papel que a pessoa tem de verdade.
+            if (problema.Status == HttpStatusCode.NotFound)
+            {
+                await CarregarAsync(); // A pessoa não existe mais: a lista na tela estava velha.
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _semConexao = true;
+        }
+        finally
+        {
+            _salvando = false;
+        }
+    }
+
+    private static async Task<UsuarioResposta?> LerPessoaAsync(HttpResponseMessage resposta)
+    {
+        try
+        {
+            return await resposta.Content.ReadFromJsonAsync<UsuarioResposta>(OpcoesDeJson.Padrao);
+        }
+        catch (JsonException)
+        {
+            return null; // O papel foi gravado (200): sem corpo legível, a página usa o que pediu.
+        }
+    }
+}

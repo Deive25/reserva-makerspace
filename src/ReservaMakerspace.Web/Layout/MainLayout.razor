@@ -10,6 +10,16 @@
                 <nav class="nav" aria-label="Principal">
                     <NavLink href="agenda">Agenda</NavLink>
                     <NavLink href="minhas-reservas">Minhas reservas</NavLink>
+                    @* O menu só esconde: quem decide cada pedido é a API (plano do 1.9, decisão 2). *@
+                    <AuthorizeView Roles="@Papeis.Equipe" Context="equipe">
+                        <NavLink href="reservas">Reservas</NavLink>
+                        <NavLink href="treinamentos">Treinamentos</NavLink>
+                        <NavLink href="manutencoes">Manutenções</NavLink>
+                    </AuthorizeView>
+                    <AuthorizeView Roles="@Papeis.Coordenacao" Context="coordenacao">
+                        <NavLink href="maquinas">Máquinas</NavLink>
+                        <NavLink href="pessoas">Pessoas</NavLink>
+                    </AuthorizeView>
                 </nav>
                 <div class="usuario">
                     <span>@context.User.Identity?.Name</span>
