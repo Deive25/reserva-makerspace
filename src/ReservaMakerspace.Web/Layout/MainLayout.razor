@@ -1,0 +1,34 @@
+@inherits LayoutComponentBase
+@inject ServicoDeSessao Sessao
+@inject NavigationManager Navegacao
+
+<div class="pagina">
+    <header class="topo">
+        <div class="marca"><i aria-hidden="true"></i>Reserva Makerspace</div>
+        <AuthorizeView>
+            <Authorized>
+                <nav class="nav" aria-label="Principal">
+                    <NavLink href="agenda">Agenda</NavLink>
+                    <NavLink href="minhas-reservas">Minhas reservas</NavLink>
+                </nav>
+                <div class="usuario">
+                    <span>@context.User.Identity?.Name</span>
+                    <button type="button" class="sair" @onclick="SairAsync">Sair</button>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+    </header>
+    <main class="conteudo">
+        @Body
+    </main>
+</div>
+
+@code {
+    // Nas páginas protegidas, o RedirecionarParaLogin já levaria ao login; o NavigateTo cobre as páginas sem [Authorize]
+    // (a 404). Vai sem o aviso, porque a pessoa saiu: o aviso de sessão expirada continua só no RedirecionarParaLogin.
+    private async Task SairAsync()
+    {
+        await Sessao.SairAsync();
+        Navegacao.NavigateTo("login");
+    }
+}

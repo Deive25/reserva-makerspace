@@ -1,0 +1,219 @@
+/*
+ * Direção visual "A · Bancada" (plano do 1.8, decisão 12): papel claro, verde do tapete de corte no cabeçalho e laranja
+ * de segurança nas ações. Os tokens ficam aqui, num lugar só; cada componente tem o seu .razor.css.
+ * Fontes do sistema, sem baixar arquivo de fonte nem chamar CDN.
+ */
+:root {
+    --fundo: #f3efe6;
+    --superficie: #fffdf8;
+    --texto: #1d2420;
+    --texto2: #5b625d;
+    --linha: #e3dccd;
+    --linha-forte: #cfc6b4;
+    /* A borda dos campos: 3,38:1 sobre o fundo dos campos (#f3efe6) e 3,81:1 sobre o painel (#fffdf8), acima dos 3:1 da WCAG 1.4.11. */
+    --campo-borda: #8a8168;
+
+    --tapete: #1e4636;
+    --tapete-texto: #e9f1ec;
+    --tapete-texto2: #b9cfc3;
+    --amarelo: #f2c94c;
+
+    --acento: #c2410c;
+    --botao: #c2410c;
+    --botao-texto: #ffffff;
+    --botao-hover: #9a3412;
+    --agora: #c2410c;
+    --passado: rgba(60, 50, 30, 0.05);
+
+    --minha: #c2410c;
+    --minha-texto: #ffffff;
+    --minha-borda: #7c2d12;
+    --outra: #e7e1d4;
+    --outra-texto: #4a514c;
+    --outra-borda: #a8a090;
+    --parque: #dcebe3;
+    --parque-texto: #17402f;
+    --parque-borda: #1e4636;
+    --manutencao-1: #f2c94c;
+    --manutencao-2: #2b2b2b;
+    --manutencao-texto: #1d2420;
+
+    --erro: #b42318;
+    --erro-fundo: #fdecea;
+    --sucesso: #17402f;
+    --sucesso-fundo: #dcebe3;
+
+    --raio: 3px;
+    --raio-bloco: 2px;
+
+    --fonte: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    background: var(--fundo);
+    color: var(--texto);
+    font-family: var(--fonte);
+    font-size: 16px;
+    line-height: 1.45;
+}
+
+h1,
+h2,
+h3 {
+    line-height: 1.2;
+    margin: 0 0 0.5rem;
+}
+
+h1 {
+    font-size: 1.35rem;
+}
+
+a {
+    color: var(--acento);
+}
+
+/* O foco aparece no teclado, em toda parte (acessibilidade). */
+:focus-visible {
+    outline: 3px solid var(--acento);
+    outline-offset: 2px;
+}
+
+/* O foco que o Blazor põe no título ao abrir a página (FocusOnNavigate, tabindex="-1") não precisa de moldura: ela é para os controles. */
+[tabindex="-1"]:focus {
+    outline: none;
+}
+
+/* Formulários */
+label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--texto2);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.2rem;
+}
+
+input,
+select,
+textarea {
+    width: 100%;
+    font: inherit;
+    color: var(--texto);
+    background: var(--fundo);
+    border: 1px solid var(--campo-borda);
+    border-radius: var(--raio);
+    padding: 0.45rem 0.6rem;
+}
+
+button {
+    font: inherit;
+}
+
+.botao {
+    display: inline-block;
+    cursor: pointer;
+    border: 1px solid var(--botao);
+    border-radius: var(--raio);
+    background: var(--botao);
+    color: var(--botao-texto);
+    font-weight: 600;
+    padding: 0.5rem 1rem;
+}
+
+.botao:hover:not(:disabled) {
+    background: var(--botao-hover);
+}
+
+.botao:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.botao-secundario {
+    background: transparent;
+    color: var(--acento);
+}
+
+.botao-secundario:hover:not(:disabled) {
+    background: var(--erro-fundo);
+}
+
+/* Mensagens */
+.validation-message,
+.mensagem-erro {
+    color: var(--erro);
+    font-size: 0.875rem;
+}
+
+.alerta {
+    border: 1px solid var(--erro);
+    background: var(--erro-fundo);
+    border-radius: var(--raio);
+    padding: 0.6rem 0.8rem;
+    color: var(--texto);
+}
+
+.alerta-erro,
+.alerta b {
+    color: var(--erro);
+}
+
+.alerta-aviso {
+    border: 1px solid var(--linha-forte);
+    background: var(--superficie);
+    border-radius: var(--raio);
+    padding: 0.6rem 0.8rem;
+}
+
+/* A validação do Blazor usa estas classes nos campos. */
+input.invalid,
+select.invalid,
+textarea.invalid {
+    border-color: var(--erro);
+}
+
+.carregando {
+    padding: 2rem 1rem;
+    color: var(--texto2);
+    text-align: center;
+}
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: var(--amarelo);
+    color: var(--texto);
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}
+
+.alerta-sucesso {
+    border: 1px solid var(--sucesso);
+    background: var(--sucesso-fundo);
+    color: var(--sucesso);
+    border-radius: var(--raio);
+    padding: 0.6rem 0.8rem;
+    margin: 0.8rem 0 0;
+}

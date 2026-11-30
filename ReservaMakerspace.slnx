@@ -3,9 +3,11 @@
     <Project Path="src/ReservaMakerspace.Api/ReservaMakerspace.Api.csproj" />
     <Project Path="src/ReservaMakerspace.Contratos/ReservaMakerspace.Contratos.csproj" />
     <Project Path="src/ReservaMakerspace.Dominio/ReservaMakerspace.Dominio.csproj" />
+    <Project Path="src/ReservaMakerspace.Web/ReservaMakerspace.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ReservaMakerspace.Testes.Integracao/ReservaMakerspace.Testes.Integracao.csproj" />
     <Project Path="tests/ReservaMakerspace.Testes.Unidade/ReservaMakerspace.Testes.Unidade.csproj" />
+    <Project Path="tests/ReservaMakerspace.Testes.Web/ReservaMakerspace.Testes.Web.csproj" />
   </Folder>
 </Solution>

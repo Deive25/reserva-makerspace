@@ -1,0 +1,7 @@
+@page "/"
+@inject NavigationManager Navegacao
+
+@* A raiz não tem tela: vai para a agenda (que, sem sessão, leva ao login). *@
+@code {
+    protected override void OnInitialized() => Navegacao.NavigateTo("agenda", replace: true);
+}

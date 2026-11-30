@@ -1,0 +1,82 @@
+@page "/login"
+@using ReservaMakerspace.Contratos.Contas
+@inject HttpClient Http
+@inject ServicoDeSessao Sessao
+@inject NavigationManager Navegacao
+
+<PageTitle>Entrar · Reserva Makerspace</PageTitle>
+
+<section class="entrar">
+    <h1>Entrar</h1>
+
+    @if (Motivo == ManipuladorDaSessao.MotivoSessaoExpirada)
+    {
+        <p class="alerta-aviso" role="status">Sua sessão expirou. Entre de novo.</p>
+    }
+
+    <EditForm Model="_pedido" OnValidSubmit="EntrarAsync" novalidate>
+        <DataAnnotationsValidator />
+
+        <div class="campo">
+            <label for="email">E-mail</label>
+            <InputText id="email" @bind-Value="_pedido.Email" autocomplete="username" inputmode="email" />
+            <ValidationMessage For="() => _pedido.Email" />
+        </div>
+        <div class="campo">
+            <label for="senha">Senha</label>
+            <InputText id="senha" type="password" @bind-Value="_pedido.Senha" autocomplete="current-password" />
+            <ValidationMessage For="() => _pedido.Senha" />
+        </div>
+
+        @if (_erro is not null)
+        {
+            <p class="alerta alerta-erro" role="alert">@_erro</p>
+        }
+
+        <button type="submit" class="botao" disabled="@_enviando">@(_enviando ? "Entrando…" : "Entrar")</button>
+    </EditForm>
+</section>
+
+@code {
+    private readonly PedidoDeLogin _pedido = new();
+    private string? _erro;
+    private bool _enviando;
+
+    /// <summary>"sessao-expirada" quando um 401 trouxe a pessoa de volta ao login.</summary>
+    [SupplyParameterFromQuery(Name = "motivo")]
+    public string? Motivo { get; set; }
+
+    private async Task EntrarAsync()
+    {
+        _erro = null;
+        _enviando = true;
+        try
+        {
+            var resposta = await Http.PostAsJsonAsync(ManipuladorDaSessao.RotaDoLogin, _pedido, OpcoesDeJson.Padrao);
+            if (resposta.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                // A mesma mensagem para e-mail inexistente e senha errada: não revela quais e-mails têm conta.
+                _erro = "E-mail ou senha incorretos.";
+                return;
+            }
+
+            if (!resposta.IsSuccessStatusCode)
+            {
+                _erro = "Não foi possível entrar agora. Tente de novo.";
+                return;
+            }
+
+            var login = await resposta.Content.ReadFromJsonAsync<RespostaDeLogin>(OpcoesDeJson.Padrao);
+            await Sessao.EntrarAsync(login!);
+            Navegacao.NavigateTo("agenda");
+        }
+        catch (HttpRequestException)
+        {
+            _erro = "Não foi possível falar com o servidor.";
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+}

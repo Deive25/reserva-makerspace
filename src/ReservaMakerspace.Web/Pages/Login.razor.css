@@ -1,0 +1,24 @@
+.entrar {
+    max-width: 24rem;
+    margin: 2rem auto;
+    background: var(--superficie);
+    border: 1px solid var(--linha);
+    border-radius: var(--raio);
+    padding: 1.25rem;
+}
+
+.entrar h1 {
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 1rem;
+}
+
+.campo {
+    margin-bottom: 0.8rem;
+}
+
+.alerta,
+.alerta-aviso {
+    margin: 0 0 0.8rem;
+}

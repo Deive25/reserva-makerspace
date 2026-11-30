@@ -185,7 +185,8 @@ public class EquipamentosController(MakerspaceDbContext banco, TimeProvider relo
             var linhas = await banco.LinhasAsync(r =>
                 r.EquipamentoId == id && r.Situacao == SituacaoDaReserva.Ativa && r.Fim > agora);
             // Só a Coordenação chega aqui: vê o id e o nome de todas.
-            var reservas = linhas.Select(l => l.Visivel(Guid.Empty, ehDaEquipe: true)).ToList();
+            var eu = Guid.Parse(User.FindFirstValue("sub")!);
+            var reservas = linhas.Select(l => l.Visivel(eu, ehDaEquipe: true)).ToList();
             if (reservas.Count > 0)
             {
                 var problema = ProblemDetailsFactory.CreateProblemDetails(

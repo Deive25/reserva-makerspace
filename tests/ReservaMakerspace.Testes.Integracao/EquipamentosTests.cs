@@ -318,4 +318,32 @@ public class EquipamentosTests(FabricaDaApi fabrica)
 
         await ConferirConflitoComListaAsync(resposta, 2);
     }
+
+    [Fact]
+    public async Task O_409_da_desativacao_traz_minha_true_so_na_reserva_da_Coordenacao_que_desativa()
+    {
+        var auxiliar = new AuxiliarDeReservas(fabrica.Contas);
+        using var coordenacao = await auxiliar.ClienteDaCoordenacaoAsync();
+        var tipo = await auxiliar.CriarTipoAsync();
+        var maquina = await auxiliar.CriarMaquinaAsync(tipo.Id);
+        // Só quem tem treinamento no tipo reserva (a Coordenação inclusive).
+        await auxiliar.TreinarAsync((await fabrica.Contas.CoordenacaoInicialAsync()).Id, tipo.Id);
+        var pessoa = await auxiliar.PessoaTreinadaAsync(tipo.Id);
+        using var daPessoa = await auxiliar.ClienteAsync(pessoa);
+        var inicio = AuxiliarDeReservas.Daqui(TimeSpan.FromDays(1));
+        var daCoordenacao = await AuxiliarDeReservas.ReservarOkAsync(
+            coordenacao, maquina.Id, inicio, inicio.AddHours(1), "DemandaDoParque");
+        var daPessoaReserva = await AuxiliarDeReservas.ReservarOkAsync(daPessoa, maquina.Id, inicio.AddHours(2), inicio.AddHours(3));
+
+        var resposta = await AlterarAsync(coordenacao, maquina, ativo: false);
+
+        Assert.Equal(HttpStatusCode.Conflict, resposta.StatusCode);
+        using var corpo = await Json.DocumentoAsync(resposta);
+        var conflitos = corpo.RootElement.GetProperty("conflitos").EnumerateArray().ToList();
+        Assert.Equal(2, conflitos.Count);
+        // A Coordenação vê o id de todas; "minha" é verdadeiro só na dela.
+        var porId = conflitos.ToDictionary(c => c.GetProperty("reservaId").GetGuid(), c => c.GetProperty("minha").GetBoolean());
+        Assert.True(porId[daCoordenacao.Id]);
+        Assert.False(porId[daPessoaReserva.Id]);
+    }
 }

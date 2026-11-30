@@ -385,8 +385,9 @@ public class ReservasTests(FabricaDaApi fabrica)
         Assert.Equal(inicio, conflito.GetProperty("inicio").GetDateTimeOffset());
         Assert.Equal(inicio.AddHours(2), conflito.GetProperty("fim").GetDateTimeOffset());
         Assert.Equal("DemandaDoParque", conflito.GetProperty("finalidade").GetString());
-        // Sem dados da pessoa: só o horário e a finalidade.
-        Assert.Equal(3, conflito.EnumerateObject().Count());
+        // Sem dados da pessoa: só o horário, a finalidade e a marca "minha" (falsa).
+        Assert.Equal(4, conflito.EnumerateObject().Count());
+        Assert.False(conflito.GetProperty("minha").GetBoolean());
         Assert.DoesNotContain("Prof. Daniel", corpo.RootElement.ToString());
         Assert.Empty(await ListarAsync(outro, "/me/reservas"));
     }

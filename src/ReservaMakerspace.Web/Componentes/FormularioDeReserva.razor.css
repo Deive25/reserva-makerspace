@@ -1,0 +1,51 @@
+.painel-reserva {
+    background: var(--superficie);
+    border: 1px solid var(--linha);
+    border-radius: var(--raio);
+    padding: 0.8rem;
+}
+
+.painel-reserva h2 {
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.8rem;
+}
+
+.maquina-escolhida {
+    margin: 0 0 0.6rem;
+    font-weight: 600;
+}
+
+.campo {
+    margin-bottom: 0.6rem;
+}
+
+textarea {
+    resize: vertical;
+}
+
+.alerta {
+    margin-top: 0.8rem;
+}
+
+.alerta p {
+    margin: 0 0 0.5rem;
+}
+
+.alerta b {
+    display: block;
+    margin-bottom: 0.3rem;
+}
+
+.alerta .botao {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.4rem;
+}
+
+.conflitos {
+    margin: 0 0 0.6rem;
+    padding-left: 1.1rem;
+    font-size: 0.9rem;
+}
