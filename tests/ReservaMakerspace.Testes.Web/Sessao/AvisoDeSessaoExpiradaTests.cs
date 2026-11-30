@@ -93,6 +93,21 @@ public class AvisoDeSessaoExpiradaTests : ContextoDaAgenda
     }
 
     [Fact]
+    public void Sair_numa_pagina_sem_protecao_tambem_vai_ao_login()
+    {
+        // A página 404 não tem [Authorize], então o RedirecionarParaLogin não roda nela.
+        ComSessao();
+        var app = Abrir("/not-found");
+        app.WaitForAssertion(() => Assert.Contains("Página não encontrada", app.Markup));
+
+        app.Find("button.sair").Click();
+
+        app.WaitForAssertion(() => Assert.Equal("/login", Caminho));
+        Assert.DoesNotContain(Aviso, app.Markup);
+        Assert.Empty(Armazenamento.Valores);
+    }
+
+    [Fact]
     public async Task Um_401_atrasado_depois_do_Sair_nao_traz_o_aviso()
     {
         ComSessao();

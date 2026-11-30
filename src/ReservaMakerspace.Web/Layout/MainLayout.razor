@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @inject ServicoDeSessao Sessao
+@inject NavigationManager Navegacao
 
 <div class="pagina">
     <header class="topo">
@@ -23,6 +24,11 @@
 </div>
 
 @code {
-    // Sem NavigateTo: sem sessão, o RedirecionarParaLogin leva ao login (sem aviso, porque a pessoa saiu).
-    private Task SairAsync() => Sessao.SairAsync();
+    // Nas páginas protegidas, o RedirecionarParaLogin já levaria ao login; o NavigateTo cobre as páginas sem [Authorize]
+    // (a 404). Vai sem o aviso, porque a pessoa saiu: o aviso de sessão expirada continua só no RedirecionarParaLogin.
+    private async Task SairAsync()
+    {
+        await Sessao.SairAsync();
+        Navegacao.NavigateTo("login");
+    }
 }

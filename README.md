@@ -161,7 +161,7 @@ Cada conflito dessa lista traz o campo `minha`, como na agenda. Passando as trê
 dotnet test
 ```
 
-Com o Docker aberto: os testes de integração sobem um PostgreSQL 17 real em container (Testcontainers). Os testes de unidade e os do Web não usam Docker. São 562 testes: 82 de unidade, 327 de integração e 153 do Web. O projeto `Testes.Web` usa bUnit para os componentes (com um `HttpMessageHandler` falso e um relógio falso) e testes comuns para o fuso e o formatador em português; roda junto no `dotnet test`. A conferência no navegador (login, agenda, os 409, cancelar e o celular a 375 px) foi feita à parte, contra um PostgreSQL descartável.
+Com o Docker aberto: os testes de integração sobem um PostgreSQL 17 real em container (Testcontainers). Os testes de unidade e os do Web não usam Docker. São 563 testes: 82 de unidade, 327 de integração e 154 do Web. O projeto `Testes.Web` usa bUnit para os componentes (com um `HttpMessageHandler` falso e um relógio falso) e testes comuns para o fuso e o formatador em português; roda junto no `dotnet test`. A conferência no navegador (login, agenda, os 409, cancelar e o celular a 375 px) foi feita à parte, contra um PostgreSQL descartável.
 
 ## Arquitetura
 
