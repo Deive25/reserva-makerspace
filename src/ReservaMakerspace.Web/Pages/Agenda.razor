@@ -38,6 +38,14 @@ else
 
     <p class="nota">Horários de São Paulo</p>
 
+    @if (_ehEquipe)
+    {
+        <p class="atalhos">
+            <a href="reservas?maquina=@_maquina.Id">Reservas desta máquina</a>
+            <a href="manutencoes?maquina=@_maquina.Id">Manutenções desta máquina</a>
+        </p>
+    }
+
     @if (_erroDaAgenda is not null)
     {
         <p class="alerta alerta-erro" role="alert">@_erroDaAgenda</p>
