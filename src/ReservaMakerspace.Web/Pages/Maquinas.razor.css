@@ -25,6 +25,18 @@
     gap: 0.3rem 0.8rem;
 }
 
+/* No cabeçalho do tipo: o nome em cima, a duração embaixo e o "Alterar" à direita dos dois, com nome curto ou longo. */
+.tipo > .cabecalho {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.15rem 0.8rem;
+}
+
+.tipo > .cabecalho > .botao {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
 .tipo-nome {
     font-weight: 600;
     font-size: 1.05rem;

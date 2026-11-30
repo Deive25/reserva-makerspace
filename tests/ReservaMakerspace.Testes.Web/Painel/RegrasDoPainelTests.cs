@@ -160,6 +160,18 @@ public class RegrasDoPainelTests
     }
 
     [Fact]
+    public void No_empate_da_data_do_treinamento_vale_o_que_vence_mais_tarde()
+    {
+        var realizadoEm = Sp(2026, 11, 20);
+        var venceAntes = Treinamento(Sp(2027, 5, 20), SituacaoDoTreinamento.Valido, TipoFdm, realizadoEm: realizadoEm);
+        var venceDepois = Treinamento(Sp(2027, 11, 20), SituacaoDoTreinamento.Valido, TipoFdm, realizadoEm: realizadoEm);
+
+        // A ordem de entrada não decide: nas duas ordens fica o que vence mais tarde.
+        Assert.Equal([venceDepois], RegrasDoPainel.MaisRecentePorTipo([venceAntes, venceDepois]));
+        Assert.Equal([venceDepois], RegrasDoPainel.MaisRecentePorTipo([venceDepois, venceAntes]));
+    }
+
+    [Fact]
     public void Com_exatamente_30_dias_para_vencer_aparece_Vence_em_breve()
     {
         var linha = RegrasDoPainel.Descrever(Treinamento(Sp(2026, 12, 31, 12)), Hoje);

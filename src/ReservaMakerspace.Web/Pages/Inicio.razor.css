@@ -61,9 +61,10 @@
     border-bottom: 0;
 }
 
+/* Largura fixa, para a máquina começar na mesma coluna em todas as linhas; um horário que atravessa a meia-noite quebra dentro dela. */
 .quando {
-    flex: none;
-    min-width: 7.5rem;
+    flex: 0 0 9.5rem;
+    min-width: 0;
 }
 
 .quando small,
@@ -152,7 +153,7 @@
     }
 
     .quando {
-        min-width: 6rem;
+        flex-basis: 7.5rem;
     }
 
     .linha {

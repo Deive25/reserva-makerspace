@@ -447,3 +447,19 @@ textarea.invalid {
     color: var(--tapete-texto2);
 }
 
+/*
+ * A régua na borda de baixo do tapete (cabeçalho e metade verde do login): traços finos a cada 12 px e traços amarelos a
+ * cada 60 px, só em CSS. O span é decorativo (aria-hidden), e o pai precisa de position: relative.
+ */
+.regua {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 12px;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, rgba(242, 201, 76, 0.85) 0 2px, transparent 2px 60px) bottom / 100% 12px no-repeat,
+        repeating-linear-gradient(90deg, rgba(233, 241, 236, 0.55) 0 1px, transparent 1px 12px) bottom / 100% 6px no-repeat;
+}
+
