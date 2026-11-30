@@ -453,7 +453,9 @@ public class ManutencoesTests(FabricaDaApi fabrica)
         using var registrou = await ClienteDaEquipeAsync();
         var outraEquipe = await _reservas.PessoaTreinadaAsync(c.TipoId, Papel.Equipe);
         using var quemEncerra = fabrica.Contas.ClienteCom(outraEquipe.Token);
-        var inicio = Dia(7).AddHours(10);
+        // Dia(6), e não Dia(7): a reserva pessoal começa em até 7 dias, e Dia(7) às 10:00 UTC passaria do limite
+        // quando o teste roda antes das 10:00 UTC.
+        var inicio = Dia(6).AddHours(10);
         var reserva = await ReservarOkAsync(doDono, c.MaquinaId, inicio, inicio.AddHours(1));
         var manutencao = await RegistrarManutencaoOkAsync(registrou, c.MaquinaId, inicio, inicio.AddHours(3));
 
