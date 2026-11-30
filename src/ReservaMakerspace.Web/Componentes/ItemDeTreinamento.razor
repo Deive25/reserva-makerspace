@@ -1,0 +1,79 @@
+@using ReservaMakerspace.Contratos.Treinamentos
+@* Um treinamento da pessoa escolhida (plano do 1.9, decisão 5): o tipo, a situação, as datas em São Paulo, quem registrou e, nos
+   válidos, a revogação, com o motivo e o aviso das reservas no próprio item. Quem pede à API é a página. *@
+<li class="item">
+    <span class="chip @ClasseDaSituacao">@Rotulo</span>
+    <div class="tipo">@Treinamento.TipoNome</div>
+
+    @if (Treinamento.Situacao == SituacaoDoTreinamento.Valido)
+    {
+        <div class="validade">Válido até @Dia(Treinamento.ValidoAte)</div>
+    }
+    else if (Treinamento.Situacao == SituacaoDoTreinamento.Vencido)
+    {
+        <div class="validade">Vencido em @Dia(Treinamento.ValidoAte)</div>
+    }
+
+    <div class="registro">Registrado por @Treinamento.RegistradoPorNome em @Dia(Treinamento.RealizadoEm)</div>
+
+    @if (Treinamento.Situacao == SituacaoDoTreinamento.Revogado)
+    {
+        <div class="motivo">Revogado em @(Treinamento.RevogadoEm is { } em ? Dia(em) : "—") por @Treinamento.RevogadoPorNome: @Treinamento.MotivoDaRevogacao</div>
+    }
+
+    @if (Treinamento.Situacao == SituacaoDoTreinamento.Valido)
+    {
+        @if (!_abrindo)
+        {
+            <button type="button" class="botao botao-secundario" @onclick="() => _abrindo = true">Revogar</button>
+        }
+        else
+        {
+            <div class="revogacao" role="group" aria-label="Revogar o treinamento de @Treinamento.TipoNome">
+                <EditForm Model="_pedido" OnValidSubmit="RevogarAsync" novalidate>
+                    <DataAnnotationsValidator />
+                    <div class="campo">
+                        <label for="motivo-@Treinamento.Id">Motivo da revogação</label>
+                        <InputText id="@("motivo-" + Treinamento.Id)" @bind-Value="_pedido.Motivo" />
+                        <ValidationMessage For="() => _pedido.Motivo" />
+                    </div>
+                    <p class="aviso">As reservas de @Treinamento.UsuarioNome que ainda não começaram, nas máquinas deste tipo, serão canceladas.</p>
+                    <button type="submit" class="botao" disabled="@Ocupado">Revogar o treinamento</button>
+                    <button type="button" class="botao botao-secundario" disabled="@Ocupado" @onclick="() => _abrindo = false">Voltar</button>
+                </EditForm>
+            </div>
+        }
+    }
+</li>
+
+@code {
+    private bool _abrindo;
+    // O modelo é o próprio contrato: o motivo obrigatório e o limite de 500 caracteres valem aqui com as mesmas mensagens da API.
+    private readonly PedidoDeRevogacao _pedido = new();
+
+    [Parameter, EditorRequired] public TreinamentoResposta Treinamento { get; set; } = default!;
+
+    /// <summary>Há um pedido no ar: os botões ficam desligados.</summary>
+    [Parameter] public bool Ocupado { get; set; }
+
+    /// <summary>O motivo digitado (sem espaços nas pontas), quando o formulário é válido.</summary>
+    [Parameter] public EventCallback<string> AoRevogar { get; set; }
+
+    private string Rotulo => Treinamento.Situacao switch
+    {
+        SituacaoDoTreinamento.Valido => "Válido",
+        SituacaoDoTreinamento.Vencido => "Vencido",
+        _ => "Revogado",
+    };
+
+    private string ClasseDaSituacao => Treinamento.Situacao switch
+    {
+        SituacaoDoTreinamento.Valido => "ativa",
+        SituacaoDoTreinamento.Vencido => "neutra",
+        _ => "cancelada",
+    };
+
+    private static string Dia(DateTimeOffset instante) => FormatadorEmPortugues.Data(Horarios.ParaSaoPaulo(instante));
+
+    private Task RevogarAsync() => AoRevogar.InvokeAsync(_pedido.Motivo.Trim());
+}
