@@ -14,7 +14,16 @@ public static class FormatadorEmPortugues
     private static readonly string[] Meses =
         ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
+    private static readonly string[] DiasPorExtenso = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+    private static readonly string[] MesesPorExtenso =
+        ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
     public static string DiaDaSemana(DateOnly dia) => DiasDaSemana[(int)dia.DayOfWeek];
+
+    /// <summary>A data do painel: "Terça, 1 de dezembro". Escrita à mão, sem a cultura do sistema.</summary>
+    public static string DataPorExtenso(DateOnly dia) =>
+        $"{DiasPorExtenso[(int)dia.DayOfWeek]}, {Numero(dia.Day)} de {MesesPorExtenso[dia.Month - 1]}";
 
     public static string Mes(int numero) => Meses[numero - 1];
 
