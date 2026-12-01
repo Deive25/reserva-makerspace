@@ -4,10 +4,25 @@
 
 <div class="pagina">
     <header class="topo">
-        <div class="marca"><i aria-hidden="true"></i>Reserva Makerspace</div>
+        <div class="topo-linha">
+            <a class="marca" href="">
+                <span class="marca-icone" aria-hidden="true"></span>
+                <span class="marca-nome">Reserva Makerspace<span class="marca-lugar">Itec Park</span></span>
+            </a>
+            <AuthorizeView>
+                <Authorized>
+                    <div class="usuario">
+                        <span class="nome">@context.User.Identity?.Name</span>
+                        <span class="papel">@Papeis.Rotulo(context.User)</span>
+                        <button type="button" class="sair" @onclick="SairAsync">Sair</button>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+        </div>
         <AuthorizeView>
             <Authorized>
                 <nav class="nav" aria-label="Principal">
+                    <NavLink href="" Match="NavLinkMatch.All">Início</NavLink>
                     <NavLink href="agenda">Agenda</NavLink>
                     <NavLink href="minhas-reservas">Minhas reservas</NavLink>
                     @* O menu só esconde: quem decide cada pedido é a API (plano do 1.9, decisão 2). *@
@@ -21,12 +36,10 @@
                         <NavLink href="pessoas">Pessoas</NavLink>
                     </AuthorizeView>
                 </nav>
-                <div class="usuario">
-                    <span>@context.User.Identity?.Name</span>
-                    <button type="button" class="sair" @onclick="SairAsync">Sair</button>
-                </div>
             </Authorized>
         </AuthorizeView>
+        @* A régua do tapete (traços finos a cada 12 px e amarelos a cada 60 px) é só enfeite: fica escondida dos leitores de tela. *@
+        <span class="regua" aria-hidden="true"></span>
     </header>
     <main class="conteudo">
         @Body

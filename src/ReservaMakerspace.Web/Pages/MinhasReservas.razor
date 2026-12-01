@@ -6,7 +6,16 @@
 
 <PageTitle>Minhas reservas · Reserva Makerspace</PageTitle>
 
-<h1>Minhas reservas</h1>
+<div class="cabecalho-pagina">
+    <div>
+        <h1>Minhas reservas</h1>
+        @* A linha abaixo do título é o resumo de hoje, que só existe depois que as reservas chegam. *@
+        @if (_erro is null && _reservas is not null)
+        {
+            <p class="subtitulo resumo">@Resumo</p>
+        }
+    </div>
+</div>
 
 @if (_erro is not null)
 {
@@ -18,7 +27,6 @@ else if (_reservas is null)
 }
 else
 {
-    <p class="resumo">@Resumo</p>
 
     <div class="abas" role="group" aria-label="Quais reservas mostrar">
         <button type="button" class="aba @(_aba == Aba.Proximas ? "ativa" : "")" aria-pressed="@(_aba == Aba.Proximas ? "true" : "false")" @onclick="() => _aba = Aba.Proximas">Próximas</button>

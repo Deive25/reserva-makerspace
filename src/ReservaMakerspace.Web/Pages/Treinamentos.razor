@@ -12,7 +12,12 @@
 
 <PageTitle>Treinamentos · Reserva Makerspace</PageTitle>
 
-<h1>Treinamentos</h1>
+<div class="cabecalho-pagina">
+    <div>
+        <h1>Treinamentos</h1>
+        <p class="subtitulo">Cada treinamento vale por 12 meses para um tipo de máquina. Renovar é registrar outro.</p>
+    </div>
+</div>
 
 <div class="filtros">
     <BuscaDePessoa Id="pessoa" Rotulo="Pessoa" PessoaId="PessoaNaUrl" RotuloDoLimpar="Trocar" AoEscolher="AoEscolherPessoa" />
@@ -24,7 +29,7 @@
 }
 else
 {
-    <section class="registro" aria-labelledby="titulo-registro">
+    <section class="registro cartao" aria-labelledby="titulo-registro">
         <h2 id="titulo-registro">Registrar treinamento</h2>
 
         @if (PessoaNaUrl == _euId)

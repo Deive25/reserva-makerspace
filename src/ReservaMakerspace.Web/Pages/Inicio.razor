@@ -1,7 +1,241 @@
 @page "/"
-@inject NavigationManager Navegacao
+@attribute [Authorize]
+@using System.Text.Json
+@using ReservaMakerspace.Contratos.Treinamentos
+@using ReservaMakerspace.Web.Painel
+@inject HttpClient Http
+@inject Horarios Horas
+@inject AuthenticationStateProvider Autenticacao
 
-@* A raiz não tem tela: vai para a agenda (que, sem sessão, leva ao login). *@
+<PageTitle>Início · Reserva Makerspace</PageTitle>
+
+<div class="cabecalho-pagina">
+    <div>
+        <h1>@(string.IsNullOrEmpty(_primeiroNome) ? "Olá" : $"Olá, {_primeiroNome}")</h1>
+        <p class="subtitulo">@(FormatadorEmPortugues.DataPorExtenso(Horas.Hoje) + ". Os horários são de São Paulo.")</p>
+    </div>
+    <div class="acoes">
+        <a class="botao" href="agenda">Reservar uma máquina</a>
+    </div>
+</div>
+
+<div class="painel">
+    <section class="cartao quadro" aria-labelledby="titulo-proximas">
+        <div class="quadro-cab">
+            <h2 id="titulo-proximas">Suas próximas reservas</h2>
+            <a class="mais" href="minhas-reservas">Minhas reservas</a>
+        </div>
+        <div class="quadro-corpo">
+            @if (_minhas is null)
+            {
+                <p class="carregando" role="status">Carregando…</p>
+            }
+            else if (_minhas.Falhou)
+            {
+                <p class="falha" role="status">@NaoCarregou</p>
+            }
+            else
+            {
+                var proximas = RegrasDoPainel.ProximasReservas(_minhas.Itens, Horas.Agora);
+                @if (proximas.Count == 0)
+                {
+                    <p class="sem-itens">Nenhuma reserva próxima.</p>
+                    <a class="botao botao-secundario" href="agenda">Ver a agenda</a>
+                }
+                else
+                {
+                    <ul class="linhas">
+                        @foreach (var reserva in proximas)
+                        {
+                            var inicio = Horarios.ParaSaoPaulo(reserva.Inicio);
+                            <li class="linha" @key="reserva.Id">
+                                <div class="quando"><strong>@FormatadorEmPortugues.Dia(inicio)</strong><small class="hora">@RegrasDoPainel.Horario(reserva)</small></div>
+                                <div class="oque">@reserva.EquipamentoNome<small>@RegrasDoPainel.Finalidade(reserva)</small></div>
+                                <span class="selo selo-ativa">@(reserva.Inicio <= Horas.Agora ? "Em andamento" : "Ativa")</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+    </section>
+
+    <section class="cartao quadro" aria-labelledby="titulo-treinamentos">
+        <div class="quadro-cab">
+            <h2 id="titulo-treinamentos">Seus treinamentos</h2>
+        </div>
+        <div class="quadro-corpo">
+            @if (_treinamentos is null)
+            {
+                <p class="carregando" role="status">Carregando…</p>
+            }
+            else if (_treinamentos.Falhou)
+            {
+                <p class="falha" role="status">@NaoCarregou</p>
+            }
+            else
+            {
+                var linhas = RegrasDoPainel.MaisRecentePorTipo(_treinamentos.Itens)
+                    .Select(t => RegrasDoPainel.Descrever(t, Horas.Hoje))
+                    .ToList();
+                @if (linhas.Count == 0)
+                {
+                    <p class="sem-itens">Você ainda não tem treinamentos. A Equipe registra o seu depois do treinamento presencial.</p>
+                }
+                else
+                {
+                    <ul class="linhas">
+                        @foreach (var linha in linhas)
+                        {
+                            <li class="linha" @key="linha.Tipo">
+                                <div class="oque">@linha.Tipo<small>@linha.Texto</small></div>
+                                <span class="selo @linha.ClasseDaEtiqueta">@linha.Etiqueta</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+    </section>
+
+    @if (_ehEquipe)
+    {
+        <section class="cartao quadro largo" aria-labelledby="titulo-hoje">
+            <div class="quadro-cab">
+                <h2 id="titulo-hoje">Hoje no parque</h2>
+                <a class="mais" href="reservas">Reservas</a>
+            </div>
+            <div class="quadro-corpo">
+                @if (_doParque is null)
+                {
+                    <p class="carregando" role="status">Carregando…</p>
+                }
+                else if (_doParque.Falhou)
+                {
+                    <p class="falha" role="status">@NaoCarregou</p>
+                }
+                else
+                {
+                    var hoje = RegrasDoPainel.ReservasDeHoje(_doParque.Itens, Horas.Hoje);
+                    @if (hoje.Count == 0)
+                    {
+                        <p class="sem-itens">Nenhuma reserva hoje.</p>
+                    }
+                    else
+                    {
+                        <ul class="linhas">
+                            @foreach (var reserva in hoje)
+                            {
+                                <li class="linha" @key="reserva.Id">
+                                    <div class="quando"><span class="hora">@RegrasDoPainel.Horario(reserva)</span></div>
+                                    <div class="oque">@reserva.EquipamentoNome<small>Operador: @reserva.OperadorNome</small><small>@RegrasDoPainel.Finalidade(reserva)</small></div>
+                                    @if (reserva.Finalidade == FinalidadeDaReserva.DemandaDoParque)
+                                    {
+                                        <span class="selo selo-valido">Demanda do parque</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+            </div>
+        </section>
+
+        <section class="cartao quadro estreito" aria-labelledby="titulo-maquinas">
+            <div class="quadro-cab">
+                <h2 id="titulo-maquinas">Máquinas</h2>
+                @if (_ehCoordenacao)
+                {
+                    <a class="mais" href="maquinas">Gerenciar</a>
+                }
+            </div>
+            <div class="quadro-corpo">
+                @if (_maquinas is null)
+                {
+                    <p class="carregando" role="status">Carregando…</p>
+                }
+                else if (_maquinas.Falhou)
+                {
+                    <p class="falha" role="status">@NaoCarregou</p>
+                }
+                else if (_maquinas.Itens.Count == 0)
+                {
+                    <p class="sem-itens">Nenhuma máquina cadastrada.</p>
+                }
+                else
+                {
+                    var ativas = _maquinas.Itens.Count(m => m.Ativo);
+                    <p class="resumo"><strong>@ativas de @_maquinas.Itens.Count</strong> @(ativas == 1 ? "aceita" : "aceitam") reservas</p>
+                    <ul class="linhas">
+                        @foreach (var maquina in _maquinas.Itens.OrderBy(m => m.Nome, StringComparer.OrdinalIgnoreCase))
+                        {
+                            <li class="maquina-status" @key="maquina.Id"><span class="ponto @(maquina.Ativo ? "" : "off")" aria-hidden="true"></span>@(maquina.Ativo ? maquina.Nome : $"{maquina.Nome} (inativa)")</li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    }
+</div>
+
 @code {
-    protected override void OnInitialized() => Navegacao.NavigateTo("agenda", replace: true);
+    private const string NaoCarregou = "Não foi possível carregar.";
+
+    private string _primeiroNome = string.Empty;
+    private bool _ehEquipe;
+    private bool _ehCoordenacao;
+
+    // Cada quadro tem o seu pedido: enquanto o pedido não volta, o campo é null ("Carregando…"); se falha, só aquele quadro avisa.
+    private Carga<ReservaResposta>? _minhas;
+    private Carga<TreinamentoResposta>? _treinamentos;
+    private Carga<ReservaResposta>? _doParque;
+    private Carga<EquipamentoResposta>? _maquinas;
+
+    /// <summary>O resultado de um pedido do painel: a lista, ou o aviso de que falhou (rede, status de erro ou JSON que não é uma lista).</summary>
+    private sealed record Carga<T>(List<T> Itens, bool Falhou);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await Autenticacao.GetAuthenticationStateAsync();
+        _primeiroNome = RegrasDoPainel.PrimeiroNome(estado.User.Identity?.Name);
+        _ehEquipe = Papeis.EhDaEquipe(estado.User);
+        _ehCoordenacao = estado.User.IsInRole(nameof(Papel.Coordenacao));
+
+        // Os pedidos saem juntos. O Usuário não pede as reservas do parque nem as máquinas: a API responderia 403 e o painel nem as mostra.
+        var pedidos = new List<Task>
+        {
+            PedirAsync<ReservaResposta>("me/reservas", c => _minhas = c),
+            PedirAsync<TreinamentoResposta>("me/treinamentos", c => _treinamentos = c),
+        };
+        if (_ehEquipe)
+        {
+            pedidos.Add(PedirAsync<ReservaResposta>("reservas", c => _doParque = c));
+            pedidos.Add(PedirAsync<EquipamentoResposta>("equipamentos", c => _maquinas = c));
+        }
+
+        await Task.WhenAll(pedidos);
+    }
+
+    private async Task PedirAsync<T>(string rota, Action<Carga<T>> guardar)
+    {
+        Carga<T> carga;
+        try
+        {
+            using var resposta = await Http.GetAsync(rota);
+            carga = resposta.IsSuccessStatusCode
+                ? new Carga<T>(await resposta.Content.ReadFromJsonAsync<List<T>>(OpcoesDeJson.Padrao) ?? [], false)
+                : new Carga<T>([], true);
+        }
+        catch (HttpRequestException)
+        {
+            carga = new Carga<T>([], true);
+        }
+        catch (JsonException)
+        {
+            carga = new Carga<T>([], true);
+        }
+
+        guardar(carga);
+        await InvokeAsync(StateHasChanged);
+    }
 }

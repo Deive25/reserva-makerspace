@@ -1,10 +1,4 @@
-.acoes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    margin-bottom: 1rem;
-}
-
+/* Um cartão por tipo, em grade; as máquinas do tipo aparecem em linhas internas (plano do 1.10, decisão 7). */
 .tipos,
 .maquinas {
     list-style: none;
@@ -13,17 +7,15 @@
 }
 
 .tipos {
-    display: flex;
-    flex-direction: column;
-    gap: 0.8rem;
-    max-width: 40rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+    gap: 1.25rem;
+    align-items: start;
 }
 
 .tipo {
-    background: var(--superficie);
-    border: 1px solid var(--linha);
-    border-radius: var(--raio);
-    padding: 0.7rem 0.8rem;
+    min-width: 0;
+    padding: 0.9rem 1.1rem 1.1rem;
 }
 
 .cabecalho {
@@ -33,13 +25,27 @@
     gap: 0.3rem 0.8rem;
 }
 
+/* No cabeçalho do tipo: o nome em cima, a duração embaixo e o "Alterar" à direita dos dois, com nome curto ou longo. */
+.tipo > .cabecalho {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.15rem 0.8rem;
+}
+
+.tipo > .cabecalho > .botao {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
 .tipo-nome {
     font-weight: 600;
+    font-size: 1.05rem;
     overflow-wrap: anywhere;
 }
 
 .duracao {
     font-family: var(--mono);
+    font-weight: 500;
     font-size: 0.85rem;
     color: var(--texto2);
 }
@@ -49,35 +55,40 @@
 }
 
 .maquinas {
-    margin-top: 0.6rem;
-    border-top: 1px solid var(--linha);
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.8rem;
 }
 
-.maquina,
-.vazio {
-    padding: 0.5rem 0;
-    border-bottom: 1px solid var(--linha);
+.maquina {
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--linha);
+    border-radius: var(--raio);
+    background: var(--fundo);
 }
 
-.maquina:last-child,
-.vazio:last-child {
-    border-bottom: 0;
+.maquina .cabecalho {
+    flex-wrap: nowrap;
+}
+
+.maquina .cabecalho .botao {
+    flex: none;
 }
 
 .maquina-nome {
+    min-width: 0;
     overflow-wrap: anywhere;
 }
 
-.vazio {
+/* Um tipo sem máquinas: uma linha discreta, e não o quadro tracejado das telas vazias (que é só do p.vazio). */
+li.vazio {
+    padding: 0.5rem 0.2rem;
     color: var(--texto2);
-}
-
-p.vazio {
-    max-width: 40rem;
 }
 
 .chip {
     display: inline-block;
+    flex: none;
     font-size: 0.75rem;
     font-weight: 600;
     padding: 1px 0.55rem;

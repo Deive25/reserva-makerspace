@@ -139,7 +139,7 @@ public class AvisoDeSessaoExpiradaTests : ContextoDaAgenda
         app.Find("#email").Change("ana@teste.example");
         app.Find("#senha").Change("uma-senha-bem-longa");
         app.Find("form").Submit();
-        app.WaitForAssertion(() => Assert.StartsWith("/agenda", Caminho));
+        app.WaitForAssertion(() => Assert.Equal("/", Caminho));
         app.Find("button.sair").Click();
 
         app.WaitForAssertion(() => Assert.Equal("/login", Caminho));

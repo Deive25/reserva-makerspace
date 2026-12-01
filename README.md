@@ -17,19 +17,21 @@ Roteiro em `docs/specs/2026-11-24-c1-reserva-makerspace-design.md` (§9).
 - **1.7 Manutenção: concluído.** A Equipe e a Coordenação registram uma manutenção numa máquina (`POST /equipamentos/{id}/manutencoes`), que cancela toda reserva ativa que cruze o intervalo (`CanceladaPorManutencao`, inclusive a em andamento e as das duas finalidades) e bloqueia reservas novas. Uma manutenção não se sobrepõe a outra, e a Equipe pode encerrá-la antes do fim. A manutenção aparece na agenda (`manutencoes`), na consulta de máquinas livres, na regra de conflito do `POST /reservas` e na trava "manutenção não se desmarca". Com isso a API está completa. As decisões estão no ADR 0008.
 - **1.8 Blazor, parte 1: concluído.** A interface em Blazor WebAssembly: login, agenda semanal por máquina com as reservas e as manutenções, reservar pela agenda (os 409 viram explicação: a manutenção que fecha o horário, a máquina livre com um botão e, para a Equipe, o motivo da desmarcação), minhas reservas e cancelar, no visual "Bancada". A API ganhou CORS e o campo `minha` na agenda. As decisões estão no ADR 0009.
 - **1.9 Blazor, parte 2: concluído.** As telas da Equipe e da Coordenação. A Equipe vê todas as reservas (com filtros por máquina e por pessoa), registra e revoga treinamentos e registra e encerra manutenções, inclusive "parar a máquina agora". A Coordenação cadastra e altera tipos e máquinas e define o papel das pessoas, e os 409 da API viram explicação na tela. O menu e as páginas seguem o papel, e a API continua decidindo cada pedido (a Equipe passou a ler `GET /usuarios`). As decisões estão no ADR 0010.
-- 1.10: o deploy (ver os próximos passos).
+- **1.10 Visual: concluído.** A direção "Bancada" ficou mais ousada, com as mesmas cores. O cabeçalho virou o tapete de corte, com uma régua, o selo do papel e as abas. A fonte IBM Plex fica hospedada no próprio Web. As telas ganharam conteúdo centralizado, listas em grade e telas vazias que orientam. O login tem duas metades, e entrou um painel inicial por papel, sem mudar a API. As decisões estão no ADR 0011.
+- 1.11: o deploy (ver os próximos passos).
 
 ### Telas
 
-![A agenda da Impressora FDM 1 vista pela Ana: a reserva dela no sábado, uma manutenção "Troca do bico" com a fita zebrada no domingo e, no painel, um 409 explicado com os botões das máquinas livres](docs/imagens/agenda-1.8.png)
+![O painel inicial visto pelo Beto Bolsista, da Equipe: o cabeçalho verde com a régua e as abas, "Olá, Beto", as próximas reservas dele, os treinamentos válidos, "Hoje no parque" com uma reserva que atravessa a meia-noite e o quadro das máquinas, com 5 de 6 aceitando reservas](docs/imagens/painel-1.10.png)
 
-A captura mostra a agenda da Impressora FDM 1 vista pela Ana: a reserva dela no sábado, uma manutenção "Troca do bico" no domingo (com a fita zebrada) e o 409 explicado no painel, com os botões das máquinas livres. Os horários aparecem sempre no fuso de São Paulo, qualquer que seja o fuso do navegador.
+A captura mostra o painel inicial visto pelo Beto Bolsista (Equipe): as próximas reservas dele, os treinamentos, "Hoje no parque" (uma reserva que atravessa a meia-noite) e quantas máquinas aceitam reservas. Os horários aparecem sempre no fuso de São Paulo, qualquer que seja o fuso do navegador.
 
-![A tela Treinamentos vista pelo Beto Bolsista, da Equipe: a Ana Aluna escolhida no campo "Pessoa", o formulário "Registrar treinamento" e a lista dela com a Cortadora a laser "Vencido" e a Impressora 3D de resina "Revogado", com o motivo](docs/imagens/treinamentos-1.9.png)
+![A tela Treinamentos vista pelo Beto Bolsista, da Equipe: a Ana Aluna escolhida no campo "Pessoa", o formulário "Registrar treinamento" e os treinamentos dela em grade, com a Cortadora a laser "Vencido", a Impressora 3D de resina "Revogado", com o motivo, e a Impressora 3D FDM "Válido"](docs/imagens/treinamentos-1.10.png)
 
-A segunda captura mostra a tela de treinamentos vista pelo Beto Bolsista (Equipe): a Ana escolhida no campo "Pessoa", o formulário de registro e a lista dela, com a Cortadora a laser vencida e a Impressora 3D de resina revogada, com o motivo.
+A segunda captura mostra a tela de treinamentos vista pelo Beto Bolsista (Equipe): a Ana escolhida no campo "Pessoa", o formulário de registro e os treinamentos dela, com a Cortadora a laser vencida, a Impressora 3D de resina revogada (com o motivo) e a Impressora 3D FDM válida.
 
-- **Login** (`/login`): e-mail e senha; o erro não diz qual dos dois está errado, e a tela avisa "Sua sessão expirou. Entre de novo." quando o token vence. A sessão fica no `sessionStorage` e acaba com a aba.
+- **Login** (`/login`): em duas metades. O tapete diz o que o sistema faz, e o formulário pede e-mail e senha. O erro não diz qual dos dois está errado, e a tela avisa "Sua sessão expirou. Entre de novo." quando o token vence. A sessão fica no `sessionStorage` e acaba com a aba. Depois do login, a pessoa vai para o painel.
+- **Início** (`/`): o painel. Todos veem as próximas reservas (até 3) e um treinamento por tipo, com "Vence em breve" quando faltam 30 dias ou menos. A Equipe e a Coordenação veem também "Hoje no parque" (as reservas que cruzam o dia de hoje) e quantas máquinas aceitam reservas. O Usuário nem faz os pedidos da Equipe, e cada quadro carrega e falha sozinho.
 - **Agenda** (`/agenda`): a semana de segunda a domingo de uma máquina, com "Sua reserva", "Ocupada", "Demanda do parque" e "Manutenção" (com o motivo). A máquina e a semana ficam na URL, então o link é compartilhável. Clicar numa hora vazia preenche o formulário de reserva ao lado. No celular, um dia por vez.
 - **Minhas reservas** (`/minhas-reservas`): "Próximas" e "Histórico", com o motivo e o autor de um cancelamento da Equipe ou da manutenção, e o botão "Cancelar" (com confirmação) nas que ainda não começaram.
 - **Reservas** (`/reservas`, Equipe): as reservas de todos, com os filtros por máquina e por pessoa (ficam na URL), as abas "Próximas" e "Histórico" e, em cada uma, o operador, o solicitante, a descrição e o motivo e o autor de um cancelamento. Não há botão de cancelar: só o dono cancela.
@@ -38,7 +40,7 @@ A segunda captura mostra a tela de treinamentos vista pelo Beto Bolsista (Equipe
 - **Máquinas** (`/maquinas`, Coordenação): os tipos (com a duração máxima do projeto pessoal) e as máquinas, com formulários para criar e alterar. O nome repetido mostra o 409 no campo. Desativar uma máquina com reservas que ainda não acabaram mostra o 409 com a lista das reservas, a dica "Para tirar a máquina de uso agora, registre uma manutenção." e o link para as manutenções dela.
 - **Pessoas** (`/pessoas`, Coordenação): a lista com busca, um seletor de papel e "Salvar" por pessoa. O 409 da última Coordenação mostra o motivo e devolve o seletor ao papel atual. Mudar o próprio papel pede confirmação, e o menu e a página mudam na hora.
 
-O menu segue o papel: todo mundo vê "Agenda" e "Minhas reservas", a Equipe vê também "Reservas", "Treinamentos" e "Manutenções", e a Coordenação vê ainda "Máquinas" e "Pessoas". Quem digita o endereço de uma página de outro papel vê "Esta página não é do seu papel.", sem pedido à API.
+O menu segue o papel: todo mundo vê "Início", "Agenda" e "Minhas reservas", a Equipe vê também "Reservas", "Treinamentos" e "Manutenções", e a Coordenação vê ainda "Máquinas" e "Pessoas". Quem digita o endereço de uma página de outro papel vê "Esta página não é do seu papel.", sem pedido à API.
 
 ## Como rodar
 
@@ -180,7 +182,7 @@ Cada conflito dessa lista traz o campo `minha`, como na agenda. Passando as trê
 dotnet test
 ```
 
-Com o Docker aberto: os testes de integração sobem um PostgreSQL 17 real em container (Testcontainers). Os testes de unidade e os do Web não usam Docker. São 767 testes: 82 de unidade, 330 de integração e 355 do Web. O projeto `Testes.Web` usa bUnit para os componentes (com um `HttpMessageHandler` falso e um relógio falso) e testes comuns para o fuso e o formatador em português; roda junto no `dotnet test`. A conferência no navegador (login, agenda, os 409, cancelar, as telas da Equipe e da Coordenação e o celular a 375 px) foi feita à parte, contra um PostgreSQL descartável.
+Com o Docker aberto: os testes de integração sobem um PostgreSQL 17 real em container (Testcontainers). Os testes de unidade e os do Web não usam Docker. São 836 testes: 82 de unidade, 330 de integração e 424 do Web. O projeto `Testes.Web` usa bUnit para os componentes (com um `HttpMessageHandler` falso e um relógio falso) e testes comuns para o fuso, o formatador em português e as regras do painel; roda junto no `dotnet test`. A conferência no navegador (login, painel, agenda, os 409, cancelar, as telas da Equipe e da Coordenação, o foco do teclado e o celular a 375 px) foi feita à parte, contra um PostgreSQL descartável.
 
 ## Arquitetura
 
@@ -199,7 +201,7 @@ flowchart LR
 
 - `Dominio` guarda as regras (hoje, o `Intervalo` semiaberto, o `Papel`, o tipo de equipamento, a máquina, o treinamento com a validade e a revogação e a reserva com as regras da criação e o cancelamento, e as travas da desmarcação) sem depender de banco nem de web, e por isso tem testes de unidade rápidos, sem Docker.
 - `Contratos` guarda os DTOs de pedido e resposta, compartilhados com o Blazor. Referencia só o `Dominio`.
-- `Web` é o Blazor WebAssembly *standalone*: só arquivos estáticos, que falam com a API por HTTP e JWT e usam os DTOs de `Contratos`. Guarda a sessão no `sessionStorage`, mostra os horários no fuso de São Paulo e tem CSS próprio.
+- `Web` é o Blazor WebAssembly *standalone*: só arquivos estáticos, que falam com a API por HTTP e JWT e usam os DTOs de `Contratos`. Guarda a sessão no `sessionStorage`, mostra os horários no fuso de São Paulo e tem CSS próprio, com a fonte IBM Plex hospedada em `wwwroot/fontes/` (licença SIL Open Font License 1.1, no `LICENSE.txt` da mesma pasta).
 - `Api` expõe as rotas, autentica (Identity e JWT), aplica as migrations na subida e responde os erros em ProblemDetails, com títulos em português.
 - `Testes.Integracao` sobe a API inteira (`WebApplicationFactory`) contra um PostgreSQL real em container.
 - `Testes.Web` testa o Web: bUnit para os componentes e testes comuns para o fuso e o formatador. Não precisa de Docker nem de navegador.
@@ -216,6 +218,7 @@ flowchart LR
 - [0008. Manutenção e a trava da máquina](docs/decisoes/0008-manutencao-e-a-trava-da-maquina.md)
 - [0009. Blazor standalone e a sessão](docs/decisoes/0009-blazor-standalone-e-a-sessao.md)
 - [0010. Telas por papel](docs/decisoes/0010-telas-por-papel.md)
+- [0011. A Bancada mais ousada](docs/decisoes/0011-a-bancada-mais-ousada.md)
 
 ## Roteiro de entrevista
 
@@ -258,10 +261,14 @@ flowchart LR
 - **Por que a Equipe pode ver a lista de pessoas?** Para registrar um treinamento, o `POST /treinamentos` pede o `usuarioId`, e um aluno novo, sem treinamento, não aparece em nenhuma outra rota. Liberei o `GET /usuarios` para a Equipe (a troca de papéis continua só da Coordenação). O custo é a Equipe ver o e-mail de todos, que também separa duas pessoas com o mesmo nome. Descartei a busca pelo e-mail exato, que expõe menos mas exige digitá-lo sem erro, e uma rota só com id e nome, ambígua quando há nomes iguais (ver o ADR 0010).
 - **Como "parar a máquina agora" evita o erro de início no passado?** Nesse modo o corpo sai sem o `inicio`, e a API usa o relógio dela. O relógio do navegador chegaria alguns milissegundos atrasado, e a API recusaria o pedido com 422. A reserva em andamento é cancelada junto, e a Equipe encerra a manutenção quando a máquina volta.
 - **O que acontece quando a Coordenação muda o próprio papel?** A tela pede confirmação e, no 200 do `PUT`, o Web atualiza o usuário guardado na sessão, e o menu e a página mudam na hora. Como a API lê o papel do banco a cada pedido, sem isso o Web mostraria telas que a API já recusa. Se for **outra** Coordenação a mudar o papel, o Web só descobre no próximo login, e as telas mostram o 403 da API até lá (ver o ADR 0010).
+- **Por que hospedar a fonte no próprio site, e não usar o Google Fonts?** Com um CDN, cada visita faria um pedido a um terceiro, que fica sabendo quem abriu o site. Isso é ruim para a privacidade (LGPD) e cria mais uma dependência no deploy. Os quatro arquivos `.woff2` da IBM Plex, só com o alfabeto latino, somam uns 89 KB, vêm do próprio Web e ficam no cache do navegador. O `font-display: swap` mostra o texto na fonte do sistema enquanto a Plex chega (ver o ADR 0011).
+- **Por que o painel inicial não pediu uma rota nova na API?** As rotas que já existiam respondem tudo: `GET /me/reservas`, `GET /me/treinamentos`, `GET /reservas` e `GET /equipamentos`. As contas (as próximas 3, o mais recente por tipo, os 30 dias para vencer, o corte do dia de hoje em São Paulo) ficam numa classe estática do Web, testada nas bordas com o relógio falso. O Usuário nem faz os pedidos da Equipe, porque a API responderia 403. O custo é ler a lista inteira de reservas para achar as de hoje, até a API ganhar um filtro por período.
+- **Como mudar o visual inteiro sem quebrar os testes?** A maior parte da mudança foi CSS. As classes e os textos que os testes leem continuaram, e as classes novas se somaram às antigas, em vez de trocá-las. Por isso os testes de comportamento passaram intactos, e só mudaram de propósito as asserções do destino depois do login e do link "Início". O CSS em si não tem teste automático: foi conferido no navegador, no desktop e a 375 px, nos três papéis.
 
 ## Próximos passos
 
-- 1.10: o deploy (o Web no Cloudflare Pages e a API no Render), com a origem pública no CORS, as contas de demonstração na tela de login, o cadastro público e o limite de tentativas de login (*rate limiter* por IP).
+- 1.11: o deploy (o Web no Cloudflare Pages e a API no Render), com a origem pública no CORS, as contas de demonstração na tela de login, o cadastro público e o limite de tentativas de login (*rate limiter* por IP).
+- Um filtro por período em `GET /reservas`, para o painel não ler a lista inteira.
 - Juntar o código repetido das telas (leitura dos erros de formulário, carregamento do catálogo de tipos e máquinas e o estilo das etiquetas de situação).
 
 ## Como foi feito

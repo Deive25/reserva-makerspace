@@ -1,0 +1,162 @@
+/* O painel: quadros em uma grade de 12 colunas. Os dois quadros pessoais ficam lado a lado; "Hoje no parque" é o largo e "Máquinas" o estreito. */
+.painel {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+.quadro {
+    grid-column: span 6;
+    min-width: 0;
+}
+
+.quadro.largo {
+    grid-column: span 8;
+}
+
+.quadro.estreito {
+    grid-column: span 4;
+}
+
+.quadro-cab {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0.9rem 1.1rem;
+    border-bottom: 1px solid var(--linha);
+}
+
+.quadro-cab h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.mais {
+    margin-left: auto;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--acento);
+}
+
+.quadro-corpo {
+    padding: 0.4rem 1.1rem 1rem;
+}
+
+.linhas {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.linha {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--linha);
+}
+
+.linha:last-child {
+    border-bottom: 0;
+}
+
+/* Largura fixa, para a máquina começar na mesma coluna em todas as linhas; um horário que atravessa a meia-noite quebra dentro dela. */
+.quando {
+    flex: 0 0 9.5rem;
+    min-width: 0;
+}
+
+.quando small,
+.oque small {
+    display: block;
+    color: var(--texto2);
+    font-size: 0.85rem;
+}
+
+.hora {
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+.oque {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Só o texto muda na frase de "sem itens"; o quadro continua do mesmo tamanho e o convite fica logo abaixo. */
+.sem-itens,
+.falha {
+    margin: 0.7rem 0;
+    color: var(--texto2);
+}
+
+.falha {
+    color: var(--erro);
+}
+
+.quadro-corpo > .botao {
+    margin-bottom: 0.3rem;
+}
+
+.carregando {
+    padding: 1rem 0;
+    text-align: left;
+}
+
+.resumo {
+    margin: 0.6rem 0 0.3rem;
+    font-size: 0.95rem;
+    color: var(--texto2);
+}
+
+.resumo strong {
+    color: var(--texto);
+    font-size: 1.05rem;
+}
+
+.maquina-status {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.4rem 0;
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+}
+
+/* O ponto é decorativo: a palavra "(inativa)" é que diz a situação. */
+.ponto {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #2f8a5b;
+}
+
+.ponto.off {
+    background: #a8a090;
+}
+
+@media (max-width: 760px) {
+    .quadro,
+    .quadro.largo,
+    .quadro.estreito {
+        grid-column: 1 / -1;
+    }
+
+    .quadro-cab,
+    .quadro-corpo {
+        padding-left: 0.9rem;
+        padding-right: 0.9rem;
+    }
+
+    .quando {
+        flex-basis: 7.5rem;
+    }
+
+    .linha {
+        flex-wrap: wrap;
+    }
+}

@@ -4,54 +4,25 @@
     flex-direction: column;
 }
 
-/* O cabeçalho é o tapete de corte: verde com a grade de 12 px. */
+/* O cabeçalho é o tapete de corte: verde com a grade de 12 px e, na borda de baixo, a régua. */
 .topo {
+    position: relative;
     background-color: var(--tapete);
     background-image:
-        linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+        linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
     background-size: 12px 12px;
     color: var(--tapete-texto);
-    padding: 0.6rem 1rem;
+}
+
+.topo-linha {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 1rem 2rem 0.9rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1.25rem;
-}
-
-.marca {
-    font-family: var(--mono);
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    font-size: 0.8rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.marca i {
-    width: 0.8rem;
-    height: 0.8rem;
-    border: 2px solid var(--amarelo);
-    display: inline-block;
-}
-
-.nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-}
-
-.nav ::deep a {
-    color: var(--tapete-texto);
-    text-decoration: none;
-    padding: 0.25rem 0;
-}
-
-.nav ::deep a.active {
-    font-weight: 600;
-    box-shadow: 0 2px 0 #f08c4a;
+    gap: 0.5rem 1rem;
 }
 
 .usuario {
@@ -59,41 +30,106 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
+    font-size: 0.9rem;
+    min-width: 0;
+}
+
+.nome {
+    overflow-wrap: anywhere;
+}
+
+/* O selo do papel: texto escuro sobre o amarelo (a palavra diz o papel, a cor só enfeita). */
+.papel {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    background: var(--amarelo);
+    color: var(--texto);
+    white-space: nowrap;
 }
 
 .sair {
     background: transparent;
     color: var(--tapete-texto);
-    border: 1px solid var(--tapete-texto2);
+    border: 1px solid rgba(233, 241, 236, 0.5);
     border-radius: var(--raio);
-    padding: 0.25rem 0.75rem;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.875rem;
     cursor: pointer;
 }
 
 .sair:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.1);
 }
 
-/* No fundo verde, o foco é amarelo (o laranja some no verde). */
+/* As abas assentam na régua; a ativa é um recorte do papel da página, com um filete laranja em cima. */
+.nav {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem;
+}
+
+.nav ::deep a {
+    color: var(--tapete-texto);
+    text-decoration: none;
+    font-size: 0.925rem;
+    font-weight: 500;
+    padding: 0.55rem 0.9rem 0.6rem;
+    border-radius: 6px 6px 0 0;
+}
+
+.nav ::deep a:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.nav ::deep a.active {
+    background: var(--fundo);
+    color: var(--texto);
+    font-weight: 600;
+    box-shadow: inset 0 3px 0 var(--acento);
+}
+
+/* No fundo verde, o foco é amarelo (o laranja some no verde); na aba ativa, que é clara, volta a ser o laranja. */
 .topo ::deep a:focus-visible,
+.marca:focus-visible,
 .sair:focus-visible {
     outline-color: var(--amarelo);
 }
 
-.conteudo {
-    flex: 1;
-    padding: 1rem;
+.nav ::deep a:focus-visible {
+    outline-offset: -3px;
 }
 
-@media (max-width: 640px) {
-    /* Os 7 links da Coordenação quebram em linhas, sem rolagem lateral. */
+.nav ::deep a.active:focus-visible {
+    outline-color: var(--acento);
+}
+
+.conteudo {
+    flex: 1;
+    width: 100%;
+}
+
+@media (max-width: 760px) {
+    .topo-linha,
     .nav {
-        gap: 0.1rem 1rem;
+        padding-left: 1rem;
+        padding-right: 1rem;
     }
 
-    .usuario {
-        margin-left: 0;
-        width: 100%;
-        justify-content: space-between;
+    /* No celular o nome sai da linha de cima (fica o selo do papel) e as abas quebram em linhas, sem rolagem lateral. */
+    .marca-lugar,
+    .nome {
+        display: none;
+    }
+
+    .nav ::deep a {
+        padding: 0.45rem 0.6rem;
+        font-size: 0.875rem;
     }
 }
