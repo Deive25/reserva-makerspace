@@ -1,10 +1,12 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using ReservaMakerspace.Api.Autenticacao;
 using ReservaMakerspace.Api.Dados;
+using ReservaMakerspace.Api.Demonstracao;
 using ReservaMakerspace.Api.Erros;
 using ReservaMakerspace.Api.Json;
 using Scalar.AspNetCore;
@@ -25,6 +27,13 @@ builder.Services.AddDbContext<MakerspaceDbContext>(opcoes =>
     opcoes.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
 
 builder.Services.AddAutenticacao(jwt);
+
+// Modo demonstração (Demo:Ativa, falsa por padrão): redefine o banco na subida, cria as pessoas de exemplo sem senha,
+// abre o POST /auth/demo e trava o papel das três contas. Só o Render liga (plano do 1.11, decisão 2).
+var modoDemonstracao = ModoDemonstracao.Ler(builder.Configuration);
+builder.Services.AddSingleton(modoDemonstracao);
+
+builder.Services.AdicionarLimiteDeTentativas(builder.Configuration);
 
 // CORS só liga quando há origens configuradas (Cors:Origens). Sem nenhuma, a API não responde a CORS, como antes.
 // Libera qualquer cabeçalho (Authorization, Content-Type) e método, mas só para essas origens (plano do 1.8, decisão 3).
@@ -93,6 +102,9 @@ if (origensPermitidas.Length > 0)
     app.UseCors();
 }
 
+// O limite de tentativas vem depois do CORS: assim o 429 também leva os cabeçalhos de CORS e o navegador mostra o erro.
+app.UseRateLimiter();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -100,6 +112,9 @@ app.UseAuthorization();
 app.MapOpenApi().AllowAnonymous();
 app.MapScalarApiReference().AllowAnonymous();
 app.MapHealthChecks("/saude").AllowAnonymous();
+// Só confirma que o processo respondeu, sem tocar no banco: o health check do Render e o aviso de "servidor acordando"
+// do Web a usam sem acordar o Neon à toa.
+app.MapHealthChecks("/saude/vivo", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 app.MapControllers();
 
 // Uma instância só: aplicar as migrações aqui é suficiente (ADR 0002).
@@ -110,21 +125,30 @@ if (app.Configuration.GetValue("Banco:AplicarMigracoesNaSubida", true))
     var banco = servicos.GetRequiredService<MakerspaceDbContext>();
     await banco.Database.MigrateAsync();
 
+    // Modo demonstração: apaga os dados de todas as tabelas (menos o histórico das migrações) antes de recriar a
+    // Coordenação inicial e os exemplos. Nunca roda sem Demo:Ativa.
+    if (modoDemonstracao.Ativo)
+    {
+        await RedefinicaoDoBanco.AplicarAsync(banco, app.Logger);
+    }
+
     await CoordenacaoInicial.AplicarAsync(
         banco,
         servicos.GetRequiredService<UserManager<Usuario>>(),
         app.Configuration,
         app.Logger);
 
-    // Desligada por padrão: só o ambiente de desenvolvimento e o Compose ligam (ADR 0004).
-    if (app.Configuration.GetValue("DadosDeExemplo:Aplicar", false))
+    // Desligada por padrão: só o ambiente de desenvolvimento e o Compose ligam (ADR 0004). O modo demonstração
+    // sempre aplica os exemplos, mas com as pessoas sem senha.
+    if (modoDemonstracao.Ativo || app.Configuration.GetValue("DadosDeExemplo:Aplicar", false))
     {
         await DadosDeExemplo.AplicarAsync(
             banco,
             servicos.GetRequiredService<UserManager<Usuario>>(),
             app.Configuration,
             servicos.GetRequiredService<TimeProvider>(),
-            app.Logger);
+            app.Logger,
+            semSenha: modoDemonstracao.Ativo);
     }
 }
 

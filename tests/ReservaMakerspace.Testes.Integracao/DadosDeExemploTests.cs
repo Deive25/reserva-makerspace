@@ -297,8 +297,8 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
         await using var fabrica = Fabrica(connectionString, senha: senha);
         using var cliente = fabrica.CreateClient();
 
-        Assert.Equal(7, await ContarAsync(connectionString, TotalDeReservas));
-        Assert.Equal(5, await ContarAsync(connectionString, "SELECT count(*) FROM reservas WHERE situacao = 'Ativa'"));
+        Assert.Equal(8, await ContarAsync(connectionString, TotalDeReservas));
+        Assert.Equal(6, await ContarAsync(connectionString, "SELECT count(*) FROM reservas WHERE situacao = 'Ativa'"));
         Assert.Equal(1, await ContarAsync(connectionString, "SELECT count(*) FROM reservas WHERE situacao = 'CanceladaPelaEquipe'"));
         Assert.Equal(1, await ContarAsync(connectionString, "SELECT count(*) FROM reservas WHERE situacao = 'CanceladaPeloDono'"));
 
@@ -341,7 +341,7 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
             TimeSpan.FromDays(7) + TimeSpan.FromHours(1));
 
         var doBeto = await MinhasReservasAsync(fabrica, EmailDoBeto, senha);
-        Assert.Equal(2, doBeto.Count);
+        Assert.Equal(3, doBeto.Count);
         var resina = doBeto[0];
         var laser = doBeto[1];
         Assert.Equal("Impressora de resina", resina.EquipamentoNome);
@@ -361,6 +361,28 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
     }
 
     [Fact]
+    public async Task O_Beto_tem_uma_reserva_de_hoje_das_8h_as_20h_na_FDM_2_criada_ontem()
+    {
+        var connectionString = await bancos.NovoBancoAsync();
+        var senha = AuxiliarDeContas.NovaSenha();
+        await using var fabrica = Fabrica(connectionString, senha: senha);
+        using var cliente = fabrica.CreateClient();
+
+        var doBeto = await MinhasReservasAsync(fabrica, EmailDoBeto, senha);
+
+        var hoje = Assert.Single(doBeto, r => DiasDeHoje(r.Inicio) == 0);
+        Assert.Equal("Impressora FDM 2", hoje.EquipamentoNome);
+        Assert.Equal(FinalidadeDaReserva.DemandaDoParque, hoje.Finalidade);
+        Assert.Equal(SituacaoDaReserva.Ativa, hoje.Situacao);
+        Assert.Equal(8, hoje.Inicio.ToOffset(Brasilia).Hour);
+        Assert.Equal(20, hoje.Fim.ToOffset(Brasilia).Hour);
+        Assert.InRange(
+            TimeProvider.System.GetUtcNow() - hoje.CriadaEm,
+            TimeSpan.FromDays(1) - TimeSpan.FromHours(1),
+            TimeSpan.FromDays(1) + TimeSpan.FromHours(1));
+    }
+
+    [Fact]
     public async Task Subir_de_novo_nao_duplica_as_reservas_e_sem_a_senha_nenhuma_reserva_entra()
     {
         var connectionString = await bancos.NovoBancoAsync();
@@ -375,7 +397,7 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
             using var outroCliente = segunda.CreateClient();
         }
 
-        Assert.Equal(7, await ContarAsync(connectionString, TotalDeReservas));
+        Assert.Equal(8, await ContarAsync(connectionString, TotalDeReservas));
 
         var semSenha = await bancos.NovoBancoAsync();
         await using var fabricaSemSenha = Fabrica(semSenha, senha: null);
@@ -396,8 +418,8 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
         await using var segunda = Fabrica(connectionString, senha: AuxiliarDeContas.NovaSenha());
         using var outroCliente = segunda.CreateClient();
 
-        // Sem os treinamentos de laser, saem a demanda do Beto e a pessoal da Carla; ficam as 5 outras.
-        Assert.Equal(5, await ContarAsync(connectionString, TotalDeReservas));
+        // Sem os treinamentos de laser, saem a demanda do Beto e a pessoal da Carla; ficam as 6 outras.
+        Assert.Equal(6, await ContarAsync(connectionString, TotalDeReservas));
     }
 
     private static string PessoaComPapel(string email, string papel) =>
