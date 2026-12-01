@@ -4,6 +4,8 @@ Em parques tecnológicos como o Itec Park, onde trabalhei como bolsista, a corta
 
 Este projeto é uma API de reservas com regras claras e testadas (.NET 10, ASP.NET Core, EF Core e PostgreSQL), com uma interface em Blazor WebAssembly para quem reserva (login, agenda semanal, reservar e cancelar) e para a Equipe e a Coordenação do parque.
 
+**Demonstração:** <https://reserva-makerspace.pages.dev>. Na tela de entrada, um clique entra como Ana (Usuário), Beto (Equipe) ou Carla (Coordenação), sem senha. A API fica num plano gratuito que dorme depois de 15 minutos sem uso: a primeira visita pode esperar de 1 a 2 minutos, com o aviso "Acordando o servidor". Os dados voltam ao início cada vez que o servidor acorda.
+
 ## Estado
 
 Roteiro em `docs/specs/2026-11-24-c1-reserva-makerspace-design.md` (§9).
@@ -18,7 +20,7 @@ Roteiro em `docs/specs/2026-11-24-c1-reserva-makerspace-design.md` (§9).
 - **1.8 Blazor, parte 1: concluído.** A interface em Blazor WebAssembly: login, agenda semanal por máquina com as reservas e as manutenções, reservar pela agenda (os 409 viram explicação: a manutenção que fecha o horário, a máquina livre com um botão e, para a Equipe, o motivo da desmarcação), minhas reservas e cancelar, no visual "Bancada". A API ganhou CORS e o campo `minha` na agenda. As decisões estão no ADR 0009.
 - **1.9 Blazor, parte 2: concluído.** As telas da Equipe e da Coordenação. A Equipe vê todas as reservas (com filtros por máquina e por pessoa), registra e revoga treinamentos e registra e encerra manutenções, inclusive "parar a máquina agora". A Coordenação cadastra e altera tipos e máquinas e define o papel das pessoas, e os 409 da API viram explicação na tela. O menu e as páginas seguem o papel, e a API continua decidindo cada pedido (a Equipe passou a ler `GET /usuarios`). As decisões estão no ADR 0010.
 - **1.10 Visual: concluído.** A direção "Bancada" ficou mais ousada, com as mesmas cores. O cabeçalho virou o tapete de corte, com uma régua, o selo do papel e as abas. A fonte IBM Plex fica hospedada no próprio Web. As telas ganharam conteúdo centralizado, listas em grade e telas vazias que orientam. O login tem duas metades, e entrou um painel inicial por papel, sem mudar a API. As decisões estão no ADR 0011.
-- 1.11: o deploy (ver os próximos passos).
+- **1.11 Deploy gratuito: concluído.** O Web está no Cloudflare Pages, a API no Render e o banco no Neon, publicados por um job do CI depois dos testes, só na `main`. A tela de entrada ganhou três botões de demonstração, um por papel, sem senha. No modo demonstração, a API redefine os dados a cada subida e trava o papel dessas contas. O login, o cadastro e a demonstração ganharam um limite de tentativas por IP, e o Web avisa quando a API está acordando. As decisões estão nos ADRs 0012 e 0013.
 
 ### Telas
 
@@ -31,6 +33,8 @@ A captura mostra o painel inicial visto pelo Beto Bolsista (Equipe): as próxima
 A segunda captura mostra a tela de treinamentos vista pelo Beto Bolsista (Equipe): a Ana escolhida no campo "Pessoa", o formulário de registro e os treinamentos dela, com a Cortadora a laser vencida, a Impressora 3D de resina revogada (com o motivo) e a Impressora 3D FDM válida.
 
 - **Login** (`/login`): em duas metades. O tapete diz o que o sistema faz, e o formulário pede e-mail e senha. O erro não diz qual dos dois está errado, e a tela avisa "Sua sessão expirou. Entre de novo." quando o token vence. A sessão fica no `sessionStorage` e acaba com a aba. Depois do login, a pessoa vai para o painel.
+  - No link público aparece também o bloco "Demonstração, sem senha", com "Ana · Usuário", "Beto · Equipe" e "Carla · Coordenação". Como a sessão é por aba, dá para abrir um papel em cada aba.
+  - Enquanto a API não responde, uma faixa diz "Acordando o servidor gratuito… pode levar até 2 minutos (N s)", e os botões mostram "Aguardando o servidor".
 - **Início** (`/`): o painel. Todos veem as próximas reservas (até 3) e um treinamento por tipo, com "Vence em breve" quando faltam 30 dias ou menos. A Equipe e a Coordenação veem também "Hoje no parque" (as reservas que cruzam o dia de hoje) e quantas máquinas aceitam reservas. O Usuário nem faz os pedidos da Equipe, e cada quadro carrega e falha sozinho.
 - **Agenda** (`/agenda`): a semana de segunda a domingo de uma máquina, com "Sua reserva", "Ocupada", "Demanda do parque" e "Manutenção" (com o motivo). A máquina e a semana ficam na URL, então o link é compartilhável. Clicar numa hora vazia preenche o formulário de reserva ao lado. No celular, um dia por vez.
 - **Minhas reservas** (`/minhas-reservas`): "Próximas" e "Histórico", com o motivo e o autor de um cancelamento da Equipe ou da manutenção, e o botão "Cancelar" (com confirmação) nas que ainda não começaram.
@@ -105,7 +109,12 @@ Sem `EXEMPLO_SENHA`, entram só os tipos e as máquinas. Os treinamentos e as re
 
 **Entrar no Scalar:** faça `POST /auth/login` com o e-mail e a senha da Coordenação, copie o `token` da resposta e cole no campo *Bearer* de autenticação do Scalar. Dali em diante, as chamadas já vão com o token. Ele vale 60 minutos.
 
-Rotas públicas: `POST /auth/cadastro` (cria sempre um Usuário), `POST /auth/login`, `/saude`, `/openapi/v1.json` e `/scalar`. Todas as outras exigem login.
+Rotas públicas: `POST /auth/cadastro` (cria sempre um Usuário), `POST /auth/login`, `POST /auth/demo` (só no modo demonstração), `/saude`, `/saude/vivo`, `/openapi/v1.json` e `/scalar`. Todas as outras exigem login.
+
+- `/saude/vivo` responde 200 sem consultar o banco. Serve ao *health check* do Render e ao aviso de servidor acordando do Web.
+- **Limite de tentativas:** login, cadastro e demonstração somam no máximo 10 pedidos por minuto por IP (`LimiteDeTentativas:PorMinuto`). Acima disso, a API responde 429, com `Retry-After`.
+
+**Modo demonstração** (`Demo__Ativa=true`, **só na produção**; ADR 0013). A cada subida, a API apaga os dados de todas as tabelas e recria os exemplos, com a Ana, o Beto e a Carla sem senha. `POST /auth/demo` com `{ "papel": "Usuario" }` (ou `Equipe`, ou `Coordenacao`) devolve o mesmo token do login para a conta daquele papel. Mudar o papel de uma dessas três contas responde 422. Sem o modo, `/auth/demo` responde 404. **Nunca ligue o modo no Compose: ele apaga o banco.**
 
 Rotas de tipos e máquinas (o `GET` vale para qualquer pessoa logada; o `POST` e o `PUT`, só para a Coordenação):
 
@@ -182,7 +191,29 @@ Cada conflito dessa lista traz o campo `minha`, como na agenda. Passando as trê
 dotnet test
 ```
 
-Com o Docker aberto: os testes de integração sobem um PostgreSQL 17 real em container (Testcontainers). Os testes de unidade e os do Web não usam Docker. São 836 testes: 82 de unidade, 330 de integração e 424 do Web. O projeto `Testes.Web` usa bUnit para os componentes (com um `HttpMessageHandler` falso e um relógio falso) e testes comuns para o fuso, o formatador em português e as regras do painel; roda junto no `dotnet test`. A conferência no navegador (login, painel, agenda, os 409, cancelar, as telas da Equipe e da Coordenação, o foco do teclado e o celular a 375 px) foi feita à parte, contra um PostgreSQL descartável.
+Com o Docker aberto: os testes de integração sobem um PostgreSQL 17 real em container (Testcontainers). Os testes de unidade e os do Web não usam Docker. São 874 testes: 82 de unidade, 349 de integração e 443 do Web. O projeto `Testes.Web` usa bUnit para os componentes (com um `HttpMessageHandler` falso e um relógio falso) e testes comuns para o fuso, o formatador em português e as regras do painel; roda junto no `dotnet test`. A conferência no navegador (login, painel, agenda, os 409, cancelar, as telas da Equipe e da Coordenação, o foco do teclado e o celular a 375 px) foi feita à parte, contra um PostgreSQL descartável. A do deploy usou a imagem Docker limitada a 0,1 CPU e 512 MB, como no Render, e o Web publicado servido com os cabeçalhos do Pages (`wrangler pages dev`). Ela cobriu os três botões, a trava, a faixa com a API parada e a CSP sem violação no console.
+
+## Publicação
+
+```mermaid
+flowchart LR
+    Navegador -->|arquivos estáticos| Pages["Cloudflare Pages<br/>(Blazor, _headers com a CSP)"]
+    Navegador -->|HTTP + JWT| Render["Render<br/>(API em Docker, 512 MB)"]
+    Render --> Neon[("Neon<br/>PostgreSQL 17")]
+    CI["GitHub Actions<br/>(push na main)"] -->|deploy hook| Render
+    CI -->|wrangler pages deploy| Pages
+```
+
+- **Quando publica:** no `push` na `main`, depois dos testes e da imagem, o job `publicacao` faz o `dotnet publish` do Web e grava na CSP o *hash* do `importmap` (`scripts/hash-do-importmap.sh`). Em seguida, chama o *deploy hook* do Render e envia o Web ao Pages. Os três segredos (`RENDER_DEPLOY_HOOK`, `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`) ficam só no environment `producao` do GitHub.
+- **Variáveis no Render** (nenhuma no repositório):
+  - `ConnectionStrings__Makerspace` (o endereço direto do Neon, com `SSL Mode=Require`);
+  - `PGPASSWORD` e `Jwt__Chave`;
+  - `Demo__Ativa=true`;
+  - `Cors__Origens__0` (a URL do Pages);
+  - `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, para o limite de tentativas ver o IP do visitante, e não o do proxy;
+  - `PORT=8080`.
+- **O Web em produção:** a URL da API e `Demo:Ativa` vêm de `wwwroot/appsettings.Production.json`, que o `dotnet publish` usa por padrão.
+- **Subida a frio:** medida no Docker a 0,1 CPU e 512 MB, a API respondeu em 31 s com o esquema pronto e em 45 s no primeiro deploy (ADR 0012). O Render ainda soma cerca de 1 minuto para acordar o serviço.
 
 ## Arquitetura
 
@@ -219,6 +250,8 @@ flowchart LR
 - [0009. Blazor standalone e a sessão](docs/decisoes/0009-blazor-standalone-e-a-sessao.md)
 - [0010. Telas por papel](docs/decisoes/0010-telas-por-papel.md)
 - [0011. A Bancada mais ousada](docs/decisoes/0011-a-bancada-mais-ousada.md)
+- [0012. Hospedagem gratuita e publicação pelo CI](docs/decisoes/0012-hospedagem-gratuita-e-publicacao-pelo-ci.md)
+- [0013. Modo demonstração](docs/decisoes/0013-modo-demonstracao.md)
 
 ## Roteiro de entrevista
 
@@ -264,10 +297,17 @@ flowchart LR
 - **Por que hospedar a fonte no próprio site, e não usar o Google Fonts?** Com um CDN, cada visita faria um pedido a um terceiro, que fica sabendo quem abriu o site. Isso é ruim para a privacidade (LGPD) e cria mais uma dependência no deploy. Os quatro arquivos `.woff2` da IBM Plex, só com o alfabeto latino, somam uns 89 KB, vêm do próprio Web e ficam no cache do navegador. O `font-display: swap` mostra o texto na fonte do sistema enquanto a Plex chega (ver o ADR 0011).
 - **Por que o painel inicial não pediu uma rota nova na API?** As rotas que já existiam respondem tudo: `GET /me/reservas`, `GET /me/treinamentos`, `GET /reservas` e `GET /equipamentos`. As contas (as próximas 3, o mais recente por tipo, os 30 dias para vencer, o corte do dia de hoje em São Paulo) ficam numa classe estática do Web, testada nas bordas com o relógio falso. O Usuário nem faz os pedidos da Equipe, porque a API responderia 403. O custo é ler a lista inteira de reservas para achar as de hoje, até a API ganhar um filtro por período.
 - **Como mudar o visual inteiro sem quebrar os testes?** A maior parte da mudança foi CSS. As classes e os textos que os testes leem continuaram, e as classes novas se somaram às antigas, em vez de trocá-las. Por isso os testes de comportamento passaram intactos, e só mudaram de propósito as asserções do destino depois do login e do link "Início". O CSS em si não tem teste automático: foi conferido no navegador, no desktop e a 375 px, nos três papéis.
+- **Como o recrutador entra sem uma senha publicada?** Uma chave, `Demo:Ativa`, ligada só no Render, abre o `POST /auth/demo`. Ele recebe só o papel e devolve o mesmo token do login para a conta de exemplo daquele papel. Como o token sai do mesmo emissor, a demonstração passa pelas mesmas regras e permissões de uma conta real. As três contas nem têm senha, então não há segredo no repositório nem no site. Sem a chave, a rota responde 404 (ver o ADR 0013).
+- **Se as contas são compartilhadas, um visitante não estraga a demonstração do outro?** A mesma chave faz a API apagar os dados e recriar os exemplos a cada subida. Como a API dorme depois de 15 minutos sem uso, quem a acorda é uma visita nova, e cada visita começa com o parque arrumado. Uma tarefa agendada poderia nunca rodar com a API dormindo. Além disso, o papel das três contas fica travado (422), para ninguém rebaixar o Beto e esconder a Equipe dos outros. Desativar uma máquina continua livre: é o que se quer experimentar.
+- **Por que uma chave só para as quatro coisas do modo demonstração?** Para elas nunca ficarem ligadas pela metade, como a rota de demonstração num banco que nunca é limpo. A chave nasce falsa, e um teste confere que, sem ela, a subida não apaga nada, porque ligada num banco de verdade ela o apagaria.
+- **Como o limite de tentativas enxerga o IP do visitante atrás do proxy do Render?** Com a variável `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, que liga o tratamento do `X-Forwarded-For` que o ASP.NET Core já tem. Ele usa só a última entrada do cabeçalho, a que o proxy do Render acrescenta, e um valor falsificado pelo visitante fica à esquerda, ignorado. No Compose ela fica desligada, porque lá não há proxy, e confiar no cabeçalho deixaria qualquer um escapar do limite. O 429 grava o IP no log, para conferir isso uma vez em produção.
+- **Como a CSP funciona com o Blazor sem liberar script em linha?** O Blazor precisa de `'wasm-unsafe-eval'` para compilar o WebAssembly, e o `index.html` tem um único script em linha, o `importmap`, gerado na publicação com os nomes dos arquivos. Um script calcula o *hash* dele depois do `dotnet publish` e o grava no `_headers` do Pages. Antes, troca CRLF por LF, como o navegador faz ao ler o HTML: sem isso, o arquivo gerado no Windows daria um *hash* que o navegador recusaria (ver o ADR 0012).
+- **A API .NET sobe a tempo com 0,1 CPU?** Medi antes de otimizar: com o Docker limitado a 0,1 CPU e 512 MB, ela respondeu em 31 s com o esquema pronto, usando uns 67 MB de memória. Como ficou abaixo da meta de 60 s, o ReadyToRun não entrou. Enquanto ela acorda, o Web mostra uma faixa com um contador e tenta de novo a cada 5 s.
 
 ## Próximos passos
 
-- 1.11: o deploy (o Web no Cloudflare Pages e a API no Render), com a origem pública no CORS, as contas de demonstração na tela de login, o cadastro público e o limite de tentativas de login (*rate limiter* por IP).
+- Redefinir os dados da demonstração também de tempos em tempos, enquanto a API fica acordada.
+- Cache imutável para os arquivos de `_framework`, que já trazem o *hash* no nome.
 - Um filtro por período em `GET /reservas`, para o painel não ler a lista inteira.
 - Juntar o código repetido das telas (leitura dos erros de formulário, carregamento do catálogo de tipos e máquinas e o estilo das etiquetas de situação).
 

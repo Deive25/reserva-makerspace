@@ -103,8 +103,8 @@ O cadastro público cria um Usuário. A primeira Coordenação nasce de variáve
 | 422 | Regra de negócio, como "sem treinamento válido em Cortadora a laser" ou limite do projeto pessoal |
 
 **Rotas (resumo):**
-- `GET /saude` (público; 200 ou 503 conforme o banco);
-- `POST /auth/cadastro`, `POST /auth/login`, `GET /me`;
+- `GET /saude` (público; 200 ou 503 conforme o banco) e `GET /saude/vivo` (público, sem consultar o banco, desde o 1.11);
+- `POST /auth/cadastro`, `POST /auth/login`, `GET /me`, e `POST /auth/demo`, que só existe no modo demonstração (1.11, ADR 0013); login, cadastro e demonstração têm um limite de tentativas por IP (429);
 - `GET /usuarios` (Equipe, desde o 1.9) e `PUT /usuarios/{id}/papel` (Coordenação);
 - `GET /tipos-de-equipamento` e `GET /equipamentos` (autenticado), com `POST` e `PUT` só para a Coordenação;
 - `GET /equipamentos/{id}/agenda?de=&ate=` (reservas ativas e manutenções, janela de até 31 dias; nomes dos operadores só para a Equipe);
@@ -124,7 +124,7 @@ O cadastro público cria um Usuário. A primeira Coordenação nasce de variáve
 ## 6. Dados
 - Migrations do EF Core, aplicadas na subida da API (uma instância só; o trade-off fica registrado em ADR).
 - A extensão `btree_gist`, mais a restrição `EXCLUDE USING gist (equipamento_id WITH =, tstzrange(inicio, fim, '[)') WITH &&) WHERE (situacao = 'Ativa')` na tabela de reservas. A violação vira 409.
-- Dados de exemplo inspirados no Itec Park: cortadora a laser, 3 impressoras FDM, uma de resina e um scanner 3D, mais pessoas de exemplo nos três papéis, só no ambiente de desenvolvimento e no Compose.
+- Dados de exemplo inspirados no Itec Park: cortadora a laser, 3 impressoras FDM, uma de resina e um scanner 3D, mais pessoas de exemplo nos três papéis, só no ambiente de desenvolvimento e no Compose. Desde o 1.11, também na demonstração pública: lá, o modo demonstração redefine o banco a cada subida e cria as pessoas sem senha (ADR 0013).
 
 ## 7. Testes e entrega
 - **Unidade** (`Testes.Unidade`, sem Docker): cada regra das §4.2 a §4.4, com o relógio controlado (`TimeProvider` e `FakeTimeProvider`).
