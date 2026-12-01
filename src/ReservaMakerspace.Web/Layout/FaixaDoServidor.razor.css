@@ -1,0 +1,24 @@
+/* A faixa fica colada no topo ao rolar e sobre o resto do conteúdo, sem esconder o cabeçalho (plano do 1.11, decisão 14). */
+.faixa-servidor {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding: 0.5rem 1rem;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--manutencao-texto);
+    background: var(--amarelo);
+    border-bottom: 2px solid var(--manutencao-2);
+}
+
+.faixa-erro {
+    color: #ffffff;
+    background: #8f1d1d;
+    border-bottom-color: #5c1212;
+}
+
+.faixa-erro a {
+    color: inherit;
+    text-decoration: underline;
+}

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ReservaMakerspace.Web.Servidor;
 using ReservaMakerspace.Web.Sessao;
 using ReservaMakerspace.Web.Tempo;
 
@@ -17,6 +18,8 @@ public static class ServicosDoWeb
         servicos.TryAddSingleton(TimeProvider.System);
         servicos.AddScoped<Horarios>();
         servicos.AddScoped<ServicoDeSessao>();
+        // A situação do servidor da API (acordando, pronto): um só para o app inteiro, que a faixa e o login consultam.
+        servicos.TryAddScoped(sp => new ServicoDoServidor(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<TimeProvider>()));
         servicos.AddScoped<ProvedorDeAutenticacao>();
         servicos.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<ProvedorDeAutenticacao>());
         servicos.AddAuthorizationCore();
