@@ -43,3 +43,52 @@ jobs:
 
       - name: Construir a imagem
         run: docker build .
+
+  # Publicacao (1.11): so depois de um merge na main e so com os testes e a imagem verdes.
+  # Os segredos ficam no environment "producao" do GitHub, nunca no repositorio.
+  publicacao:
+    name: Publicar (Render + Cloudflare Pages)
+    needs: [testes, imagem]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: producao
+    # O job herda o permissions do topo; aqui fica explicito que ele so le o repositorio.
+    permissions:
+      contents: read
+    # Dois merges seguidos nao publicam ao mesmo tempo: o mais novo espera o anterior.
+    concurrency:
+      group: publicacao-producao
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # O front vem primeiro: se o publish falhar, nada e publicado (nem a API). O Blazor compilado sai em
+      # <pasta>/wwwroot, que e o que o Pages serve. O ambiente "Production" (appsettings.Production.json, com a URL da
+      # API e Demo:Ativa) e o padrao do publish.
+      - name: Publicar o Blazor (dotnet publish)
+        run: dotnet publish src/ReservaMakerspace.Web -c Release -o "$RUNNER_TEMP/web"
+
+      # O index.html publicado tem um importmap em linha, com os nomes dos arquivos, e o hash dele muda a cada publicacao.
+      # O script o calcula e o escreve no _headers (CSP), no lugar do marcador; sem isso o navegador bloquearia o script.
+      - name: Escrever o hash do importmap na CSP
+        run: bash scripts/hash-do-importmap.sh "$RUNNER_TEMP/web/wwwroot"
+
+      # O Render puxa a main e compila o Dockerfile da API (o auto-deploy dele fica desligado).
+      # O hook e uma URL secreta: vai por variavel de ambiente, e o -o /dev/null evita que a resposta apareca no log.
+      - name: Publicar a API no Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK" -o /dev/null
+
+      # O _headers vai junto, dentro da pasta. Versao do wrangler fixa: uma versao nova nao muda a publicacao sozinha.
+      # O token so tem a permissao Pages:Edit.
+      - name: Publicar o Blazor no Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.170.0 pages deploy "$RUNNER_TEMP/web/wwwroot" --project-name=reserva-makerspace --branch=main
