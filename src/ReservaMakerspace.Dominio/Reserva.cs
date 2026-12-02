@@ -90,8 +90,8 @@ public class Reserva
             throw new ReservaRecusadaException(
                 MotivoDaRecusa.SemPermissao,
                 maquina.PapelMinimo == Papel.Coordenacao
-                    ? $"Só a Coordenação reserva {maquina.Nome}."
-                    : $"Só a Equipe e a Coordenação reservam {maquina.Nome}.");
+                    ? $"{maquina.Nome}: só a Coordenação reserva."
+                    : $"{maquina.Nome}: só a Equipe e a Coordenação reservam.");
         }
 
         // Regra 1.

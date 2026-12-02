@@ -73,7 +73,7 @@ public class ReservaMaquinasEItensTests
 
         var recusa = Recusa(() => Criar(maquina, NoParque(15, 10), NoParque(15, 11), Papel.Usuario));
         Assert.Equal(MotivoDaRecusa.SemPermissao, recusa.Motivo);
-        Assert.Equal("Só a Equipe e a Coordenação reservam Estação de solda 1.", recusa.Message);
+        Assert.Equal("Estação de solda 1: só a Equipe e a Coordenação reservam.", recusa.Message);
 
         Assert.NotNull(Criar(maquina, NoParque(15, 10), NoParque(15, 11), Papel.Equipe));
         Assert.NotNull(Criar(maquina, NoParque(15, 10), NoParque(15, 11), Papel.Coordenacao));
@@ -89,7 +89,7 @@ public class ReservaMaquinasEItensTests
 
         var recusa = Recusa(() => Criar(maquina, NoParque(15, 10), NoParque(15, 11), Papel.Equipe, finalidade));
         Assert.Equal(MotivoDaRecusa.SemPermissao, recusa.Motivo);
-        Assert.Equal("Só a Coordenação reserva Estação de solda 1.", recusa.Message);
+        Assert.Equal("Estação de solda 1: só a Coordenação reserva.", recusa.Message);
 
         Assert.NotNull(Criar(maquina, NoParque(15, 10), NoParque(15, 11), Papel.Coordenacao, finalidade));
     }

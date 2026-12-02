@@ -53,7 +53,7 @@ public class MaquinasEItensComRelogioTests(BancosDeTeste bancos) : IClassFixture
         {
             await ConferirRecusaAsync(
                 await ReservarAsync(cliente, maquina.Id, NoParque(15, 10), NoParque(15, 11)),
-                HttpStatusCode.Forbidden, $"Só a Equipe e a Coordenação reservam {maquina.Nome}.");
+                HttpStatusCode.Forbidden, $"{maquina.Nome}: só a Equipe e a Coordenação reservam.");
             // A regra 7 vem primeiro: a mensagem da demanda, e não a do papel mínimo.
             await ConferirRecusaAsync(
                 await DemandaAsync(cliente, maquina.Id, NoParque(15, 10), NoParque(15, 11)),
@@ -87,7 +87,7 @@ public class MaquinasEItensComRelogioTests(BancosDeTeste bancos) : IClassFixture
 
         using (var cliente = await auxiliar.ClienteAsync(equipe))
         {
-            var detalhe = $"Só a Coordenação reserva {maquina.Nome}.";
+            var detalhe = $"{maquina.Nome}: só a Coordenação reserva.";
             await ConferirRecusaAsync(
                 await ReservarAsync(cliente, maquina.Id, NoParque(15, 10), NoParque(15, 11)), HttpStatusCode.Forbidden, detalhe);
             await ConferirRecusaAsync(

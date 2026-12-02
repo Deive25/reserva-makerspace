@@ -12,11 +12,11 @@
     else if (Vedada)
     {
         @* A agenda da máquina continua visível; só o formulário sai, como na máquina inativa (plano do 1.12, decisão 10).
-           O texto é o da API (Reserva.Criar), sem o artigo, e ensina o caminho: pedir a um bolsista. *@
+           O nome da máquina já está logo acima, por isso "esta máquina"; o texto ensina o caminho: pedir a um bolsista. *@
         <p class="alerta-aviso" role="status">
             @(Maquina.PapelMinimo == Papel.Coordenacao
-                ? $"Só a Coordenação reserva {Maquina.Nome}."
-                : $"Só a Equipe e a Coordenação reservam {Maquina.Nome}. Peça a um bolsista.")
+                ? "Só a Coordenação reserva esta máquina."
+                : "Só a Equipe e a Coordenação reservam esta máquina. Peça a um bolsista.")
         </p>
     }
     else

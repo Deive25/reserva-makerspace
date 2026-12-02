@@ -59,16 +59,36 @@ public sealed class JanelaDeDisponibilidade
             && TimeOnly.FromTimeSpan(fimNoParque.TimeOfDay) <= FechaAs;
     }
 
-    /// <summary>O texto das mensagens, por exemplo "seg, qua e sex, das 8h às 17h".</summary>
-    public string Descrever()
+    /// <summary>O texto das mensagens, por exemplo "seg, qua e sex, das 8h às 17h" ou "seg–sex, das 8h às 18h".</summary>
+    public string Descrever() => $"{TextoDosDias(Dias)}, das {TextoDaHora(AbreAs)} às {TextoDaHora(FechaAs)}";
+
+    /// <summary>
+    /// Os dias de uma janela por extenso curto, a semana começando na segunda (como no calendário brasileiro): "seg–sex" para três
+    /// ou mais dias seguidos, "seg e ter" para dois, "seg, qua e sex" para os separados e "todos os dias" para os sete.
+    /// O domingo é o último da semana. Num lugar só: a API (mensagens) e a tela escrevem a janela com esta regra.
+    /// </summary>
+    public static string TextoDosDias(IEnumerable<DayOfWeek> dias)
     {
-        // Segunda primeiro, como no calendário brasileiro (no DayOfWeek o domingo vale 0).
-        var nomes = Dias.OrderBy(d => ((int)d + 6) % 7).Select(NomeCurto).ToArray();
-        var dias = nomes.Length == 1
-            ? nomes[0]
-            : $"{string.Join(", ", nomes[..^1])} e {nomes[^1]}";
-        return $"{dias}, das {Hora(AbreAs)} às {Hora(FechaAs)}";
+        var ordem = dias.Distinct().OrderBy(PosicaoNaSemana).ToArray();
+        if (ordem.Length == 7)
+        {
+            return "todos os dias";
+        }
+
+        var nomes = ordem.Select(NomeCurto).ToArray();
+        if (ordem.Length >= 3 && PosicaoNaSemana(ordem[^1]) - PosicaoNaSemana(ordem[0]) == ordem.Length - 1)
+        {
+            return $"{nomes[0]}–{nomes[^1]}";
+        }
+
+        return nomes.Length <= 1 ? string.Join("", nomes) : $"{string.Join(", ", nomes[..^1])} e {nomes[^1]}";
     }
+
+    /// <summary>"8h" e "17h30": o horário sem zero à esquerda e com os minutos só quando há.</summary>
+    public static string TextoDaHora(TimeOnly hora) => hora.Minute == 0 ? $"{hora.Hour}h" : $"{hora.Hour}h{hora.Minute:00}";
+
+    /// <summary>Segunda é 0 e domingo é 6; o <see cref="DayOfWeek"/> do .NET começa no domingo.</summary>
+    private static int PosicaoNaSemana(DayOfWeek dia) => ((int)dia + 6) % 7;
 
     private static string NomeCurto(DayOfWeek dia) => dia switch
     {
@@ -80,6 +100,4 @@ public sealed class JanelaDeDisponibilidade
         DayOfWeek.Saturday => "sáb",
         _ => "dom",
     };
-
-    private static string Hora(TimeOnly hora) => hora.Minute == 0 ? $"{hora.Hour}h" : $"{hora.Hour}h{hora.Minute:00}";
 }

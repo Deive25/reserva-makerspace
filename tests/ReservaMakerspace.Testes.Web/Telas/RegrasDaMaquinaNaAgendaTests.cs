@@ -108,7 +108,7 @@ public class RegrasDaMaquinaNaAgendaTests : ContextoDaAgenda
     {
         var tela = Abrir(Papel.Usuario, Laser);
 
-        Assert.Equal("Só a Equipe e a Coordenação reservam Cortadora a laser. Peça a um bolsista.", Aviso(tela));
+        Assert.Equal("Só a Equipe e a Coordenação reservam esta máquina. Peça a um bolsista.", Aviso(tela));
         Assert.Empty(tela.FindAll("form"));
         Assert.Empty(tela.FindAll("#inicio"));
         Assert.Null(Linha(tela));
@@ -122,7 +122,7 @@ public class RegrasDaMaquinaNaAgendaTests : ContextoDaAgenda
     {
         var tela = Abrir(Papel.Usuario, Router);
 
-        Assert.Equal("Só a Coordenação reserva Router CNC.", Aviso(tela));
+        Assert.Equal("Só a Coordenação reserva esta máquina.", Aviso(tela));
         Assert.Empty(tela.FindAll("form"));
     }
 
@@ -131,7 +131,7 @@ public class RegrasDaMaquinaNaAgendaTests : ContextoDaAgenda
     {
         var tela = Abrir(Papel.Equipe, Router);
 
-        Assert.Equal("Só a Coordenação reserva Router CNC.", Aviso(tela));
+        Assert.Equal("Só a Coordenação reserva esta máquina.", Aviso(tela));
         Assert.Empty(tela.FindAll("form"));
         Assert.Equal(7, tela.FindAll(".dia-col").Count);
     }

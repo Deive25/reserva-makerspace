@@ -249,9 +249,14 @@
     private static string ComoTexto(TimeOnly horario) =>
         horario.ToString(ConversorDeHorario.Formato, System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>O texto do campo de hora de volta a horário; em branco (ou fora do formato), <c>null</c>, e o 400 da API avisa o campo.</summary>
+    /// <summary>
+    /// O texto do campo de hora de volta a horário. O campo (e o evento change do Blazor) entrega "08:00" ou "08:00:00", com os
+    /// segundos zerados, e os dois viram o mesmo horário; o corpo sai sempre "HH:mm" (<see cref="ConversorDeHorario"/>).
+    /// Em branco, ou com segundos, é <c>null</c>, e o 400 da API avisa o campo.
+    /// </summary>
     private static TimeOnly? ParaHorario(string? texto) =>
-        TimeOnly.TryParseExact(texto, ConversorDeHorario.Formato, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var horario)
+        TimeOnly.TryParseExact(texto, ["HH:mm", "HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var horario)
+        && horario.Second == 0
             ? horario
             : null;
 

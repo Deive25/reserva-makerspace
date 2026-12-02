@@ -692,6 +692,38 @@ public class MaquinasTests : ContextoDoWeb
     }
 
     [Fact]
+    public void O_Blazor_entrega_o_horario_com_segundos_e_o_corpo_do_POST_e_do_PUT_sai_sempre_HH_mm()
+    {
+        // O evento change do input type=time chega ao Blazor como "08:00:00", e não "08:00": o corpo precisa sair "08:00".
+        var tela = Abrir();
+        Botao(tela, "Nova máquina").Click();
+        tela.Find("#maquina-nome").Change("Laser 2");
+        tela.Find("#maquina-tipo").Change(TipoLaser.ToString());
+        tela.Find("#maquina-sempre").Change(false);
+        tela.Find("#maquina-dia-monday").Change(true);
+        tela.Find("#maquina-abre").Change("08:00:00");
+        tela.Find("#maquina-fecha").Change("17:00:00");
+        tela.Find("form").Submit();
+
+        tela.WaitForAssertion(() => Assert.Single(Gravacoes("/equipamentos")));
+        var post = Corpo(Gravacoes("/equipamentos")[0]).GetProperty("janela");
+        Assert.Equal("08:00", post.GetProperty("abreAs").GetString());
+        Assert.Equal("17:00", post.GetProperty("fechaAs").GetString());
+        Assert.Contains("\"abreAs\":\"08:00\",\"fechaAs\":\"17:00\"", Gravacoes("/equipamentos")[0].Corpo);
+
+        tela.WaitForAssertion(() => Assert.Contains("Laser 2", tela.Find(".tipos").TextContent));
+        Botao(tela, "Alterar", "Alterar a máquina Laser 2").Click();
+        tela.Find("#maquina-abre").Change("09:30:00");
+        tela.Find("#maquina-fecha").Change("18:00:00");
+        tela.Find("form").Submit();
+
+        tela.WaitForAssertion(() => Assert.Equal(2, Gravacoes("/equipamentos").Length));
+        var put = Gravacoes("/equipamentos")[1];
+        Assert.Equal(HttpMethod.Put, put.Metodo);
+        Assert.Contains("\"abreAs\":\"09:30\",\"fechaAs\":\"18:00\"", put.Corpo);
+    }
+
+    [Fact]
     public void Voltar_para_Sempre_disponivel_depois_de_preencher_a_janela_manda_janela_null()
     {
         var tela = Abrir();

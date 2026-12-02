@@ -1,4 +1,5 @@
 using System.Globalization;
+using ReservaMakerspace.Dominio;
 
 namespace ReservaMakerspace.Web.Tempo;
 
@@ -86,37 +87,19 @@ public static class FormatadorEmPortugues
         return resto == 0 ? $"{Numero(horas)} h" : $"{Numero(horas)} h {Dois(resto)}";
     }
 
+    // O texto dos dias e das horas da janela mora no domínio (JanelaDeDisponibilidade), para a tela e as mensagens da API
+    // dizerem a mesma coisa: aqui só se junta no formato curto da tela.
+
     /// <summary>"8h" e "17h30": o horário de abrir ou fechar de uma janela, sem os zeros à esquerda.</summary>
-    public static string Hora(TimeOnly horario) =>
-        horario.Minute == 0 ? $"{Numero(horario.Hour)}h" : $"{Numero(horario.Hour)}h{Dois(horario.Minute)}";
+    public static string Hora(TimeOnly horario) => JanelaDeDisponibilidade.TextoDaHora(horario);
 
-    /// <summary>
-    /// Os dias de uma janela, a semana começando na segunda (como no calendário brasileiro): "seg–sex" para três ou mais dias
-    /// seguidos, "seg e ter" para dois, "seg, qua e sex" para os separados e "todos os dias" para os sete.
-    /// </summary>
-    public static string Dias(IEnumerable<DayOfWeek> dias)
-    {
-        var ordem = dias.Distinct().OrderBy(PosicaoNaSemana).ToArray();
-        if (ordem.Length == 7)
-        {
-            return "todos os dias";
-        }
-
-        var nomes = ordem.Select(d => DiasDaSemana[(int)d].ToLowerInvariant()).ToArray();
-        if (ordem.Length >= 3 && PosicaoNaSemana(ordem[^1]) - PosicaoNaSemana(ordem[0]) == ordem.Length - 1)
-        {
-            return $"{nomes[0]}–{nomes[^1]}";
-        }
-
-        return nomes.Length <= 1 ? string.Join("", nomes) : $"{string.Join(", ", nomes[..^1])} e {nomes[^1]}";
-    }
+    /// <summary>"seg–sex", "seg e ter", "seg, qua e sex" ou "todos os dias" (a regra é a do domínio).</summary>
+    public static string Dias(IEnumerable<DayOfWeek> dias) => JanelaDeDisponibilidade.TextoDosDias(dias);
 
     /// <summary>"seg–sex, 8h–18h" ou "seg, qua e sex, 8h–17h".</summary>
     public static string Janela(IEnumerable<DayOfWeek> dias, TimeOnly abreAs, TimeOnly fechaAs) =>
         $"{Dias(dias)}, {Hora(abreAs)}–{Hora(fechaAs)}";
 
-    /// <summary>Segunda é 0 e domingo é 6; o <see cref="DayOfWeek"/> do .NET começa no domingo.</summary>
-    private static int PosicaoNaSemana(DayOfWeek dia) => ((int)dia + 6) % 7;
 
     private static string Numero(int valor) => valor.ToString(CultureInfo.InvariantCulture);
 

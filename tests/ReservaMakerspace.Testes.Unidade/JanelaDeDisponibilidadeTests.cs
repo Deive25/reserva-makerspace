@@ -114,4 +114,51 @@ public class JanelaDeDisponibilidadeTests
 
         Assert.Equal(esperado, janela.Descrever());
     }
+
+    private const DayOfWeek Seg = DayOfWeek.Monday;
+    private const DayOfWeek Ter = DayOfWeek.Tuesday;
+    private const DayOfWeek Qua = DayOfWeek.Wednesday;
+    private const DayOfWeek Qui = DayOfWeek.Thursday;
+    private const DayOfWeek Sex = DayOfWeek.Friday;
+    private const DayOfWeek Sab = DayOfWeek.Saturday;
+    private const DayOfWeek Dom = DayOfWeek.Sunday;
+
+    public static TheoryData<DayOfWeek[], string> TextosDosDias => new()
+    {
+        { [Seg], "seg" },
+        { [Seg, Ter], "seg e ter" },
+        { [Seg, Qua], "seg e qua" },
+        { [Seg, Ter, Qua], "seg–qua" },
+        { [Seg, Ter, Qua, Qui, Sex], "seg–sex" },
+        { [Sex, Seg, Qua, Ter, Qui], "seg–sex" }, // a ordem de entrada não importa
+        { [Seg, Qua, Sex], "seg, qua e sex" },
+        { [Seg, Ter, Qui], "seg, ter e qui" },
+        { [Sab, Dom], "sáb e dom" },
+        { [Sex, Sab, Dom], "sex–dom" }, // o domingo fecha a semana
+        { [Dom, Seg, Ter], "seg, ter e dom" }, // o domingo da outra ponta não é dia seguido
+        { [Seg, Ter, Qua, Qui, Sex, Sab], "seg–sáb" },
+        { [Seg, Ter, Qua, Qui, Sex, Sab, Dom], "todos os dias" },
+    };
+
+    [Theory]
+    [MemberData(nameof(TextosDosDias))]
+    public void TextoDosDias_ordena_a_semana_e_so_vira_intervalo_com_tres_ou_mais_seguidos(DayOfWeek[] dias, string esperado) =>
+        Assert.Equal(esperado, JanelaDeDisponibilidade.TextoDosDias(dias));
+
+    [Theory]
+    [InlineData(8, 0, "8h")]
+    [InlineData(18, 0, "18h")]
+    [InlineData(17, 30, "17h30")]
+    [InlineData(9, 5, "9h05")]
+    [InlineData(0, 0, "0h")]
+    public void TextoDaHora_sem_zero_a_esquerda_e_com_minutos_so_quando_ha(int hora, int minuto, string esperado) =>
+        Assert.Equal(esperado, JanelaDeDisponibilidade.TextoDaHora(new TimeOnly(hora, minuto)));
+
+    [Fact]
+    public void Descrever_usa_o_intervalo_quando_os_dias_sao_seguidos()
+    {
+        var janela = new JanelaDeDisponibilidade([Seg, Ter, Qua, Qui, Sex], new TimeOnly(8, 0), new TimeOnly(18, 0));
+
+        Assert.Equal("seg–sex, das 8h às 18h", janela.Descrever());
+    }
 }
