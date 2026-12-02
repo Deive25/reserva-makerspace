@@ -305,7 +305,7 @@ public class ConcorrenciaDasReservasTests(FabricaDaApi fabrica)
                 () => ReservarAsync(daPessoa, maquina.Id, inicio, inicio.AddHours(1), "DemandaDoParque"),
                 () => daCoordenacao.PutAsJsonAsync(
                     $"/equipamentos/{maquina.Id}",
-                    new { nome = maquina.Nome, tipoId = desativar ? tipo.Id : outroTipo.Id, ativo = !desativar },
+                    new { nome = maquina.Nome, tipoId = desativar ? tipo.Id : outroTipo.Id, ativo = !desativar, papelMinimo = "Usuario" },
                     TestContext.Current.CancellationToken));
 
             var reserva = respostas[0].StatusCode;

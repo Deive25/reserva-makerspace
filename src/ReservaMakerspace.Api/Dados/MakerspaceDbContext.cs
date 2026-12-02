@@ -31,6 +31,16 @@ public class MakerspaceDbContext(DbContextOptions<MakerspaceDbContext> opcoes)
     /// </summary>
     public const string RestricaoDeSobreposicaoDasManutencoes = "ex_manutencoes_sem_sobreposicao";
 
+    /// <summary>
+    /// O <c>CHECK</c> da janela: as três colunas são nulas juntas, ou preenchidas com ao menos um dia e <c>abre_as &lt; fecha_as</c>.
+    /// O mesmo que o <see cref="JanelaDeDisponibilidade"/> garante no domínio, agora também para quem escrever no banco direto.
+    /// </summary>
+    public const string RestricaoDaJanela = "ck_equipamentos_janela";
+
+    private const string RegraDaJanela =
+        "(dias_disponiveis IS NULL AND abre_as IS NULL AND fecha_as IS NULL) "
+        + "OR (dias_disponiveis IS NOT NULL AND cardinality(dias_disponiveis) > 0 AND abre_as IS NOT NULL AND fecha_as IS NOT NULL AND abre_as < fecha_as)";
+
     public DbSet<TipoDeEquipamento> TiposDeEquipamento => Set<TipoDeEquipamento>();
 
     public DbSet<Equipamento> Equipamentos => Set<Equipamento>();
@@ -57,13 +67,27 @@ public class MakerspaceDbContext(DbContextOptions<MakerspaceDbContext> opcoes)
             tipo.HasKey(t => t.Id);
             tipo.Property(t => t.Nome).HasMaxLength(100).UseCollation(ColacaoDoNome);
             tipo.HasIndex(t => t.Nome).IsUnique().HasDatabaseName(IndiceDoNomeDoTipo);
+            // O padrão do banco (true) vale para as linhas que já existiam. ValueGeneratedNever: sem isso o EF trata o
+            // false do C# como "sem valor" e deixaria o padrão (true) gravar no lugar dele.
+            tipo.Property(t => t.ExigeTreinamento).HasDefaultValue(true).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<Equipamento>(maquina =>
         {
-            maquina.ToTable("equipamentos");
+            maquina.ToTable("equipamentos", tabela => tabela.HasCheckConstraint(RestricaoDaJanela, RegraDaJanela));
             maquina.HasKey(e => e.Id);
             maquina.Property(e => e.Nome).HasMaxLength(100).UseCollation(ColacaoDoNome);
+            // Como o papel do usuário: texto no banco. O padrão 'Usuario' preserva as máquinas que já existiam.
+            maquina.Property(e => e.PapelMinimo).HasConversion<string>().HasMaxLength(20)
+                .HasDefaultValue(Papel.Usuario).ValueGeneratedNever();
+            // A janela é um tipo complexo opcional (EF Core 10): as três colunas ficam na própria tabela, todas nulas
+            // quando a máquina não tem janela (decisão 9 do plano do 1.12). Os nomes das colunas não levam o prefixo "janela".
+            maquina.ComplexProperty(e => e.Janela, janela =>
+            {
+                janela.Property(j => j.Dias).HasColumnName("dias_disponiveis");
+                janela.Property(j => j.AbreAs).HasColumnName("abre_as");
+                janela.Property(j => j.FechaAs).HasColumnName("fecha_as");
+            });
             maquina.HasIndex(e => e.Nome).IsUnique().HasDatabaseName(IndiceDoNomeDaMaquina);
             maquina.HasOne(e => e.Tipo).WithMany().HasForeignKey(e => e.TipoId).OnDelete(DeleteBehavior.Restrict);
         });

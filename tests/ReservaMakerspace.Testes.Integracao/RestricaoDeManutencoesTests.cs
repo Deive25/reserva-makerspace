@@ -26,7 +26,7 @@ public class RestricaoDeManutencoesTests(FabricaDaApi fabrica)
         using var coordenacao = fabrica.Contas.ClienteCom((await fabrica.Contas.CoordenacaoInicialAsync()).Token);
         var tipo = await Json.LerAsync<TipoDeEquipamentoResposta>(await coordenacao.PostAsJsonAsync(
             "/tipos-de-equipamento",
-            new { nome = $"Tipo {Guid.NewGuid():N}", duracaoMaximaPessoalMinutos = 120 },
+            new { nome = $"Tipo {Guid.NewGuid():N}", duracaoMaximaPessoalMinutos = 120, exigeTreinamento = true },
             TestContext.Current.CancellationToken));
         var maquina = await CriarMaquinaAsync(coordenacao, tipo.Id);
         var outra = await CriarMaquinaAsync(coordenacao, tipo.Id);
@@ -38,7 +38,7 @@ public class RestricaoDeManutencoesTests(FabricaDaApi fabrica)
     {
         var resposta = await coordenacao.PostAsJsonAsync(
             "/equipamentos",
-            new { nome = $"Máquina {Guid.NewGuid():N}", tipoId, ativo = true },
+            new { nome = $"Máquina {Guid.NewGuid():N}", tipoId, ativo = true, papelMinimo = "Usuario" },
             TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
         return await Json.LerAsync<EquipamentoResposta>(resposta);

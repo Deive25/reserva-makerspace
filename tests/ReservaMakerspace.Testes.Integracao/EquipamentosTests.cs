@@ -17,14 +17,14 @@ public class EquipamentosTests(FabricaDaApi fabrica)
     {
         var resposta = await cliente.PostAsJsonAsync(
             "/tipos-de-equipamento",
-            new { nome = nome ?? NovoNome("Tipo"), duracaoMaximaPessoalMinutos = 120 },
+            new { nome = nome ?? NovoNome("Tipo"), duracaoMaximaPessoalMinutos = 120, exigeTreinamento = true },
             TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
         return await Json.LerAsync<TipoDeEquipamentoResposta>(resposta);
     }
 
     private static Task<HttpResponseMessage> CriarAsync(HttpClient cliente, string nome, Guid tipoId, bool ativo = true) =>
-        cliente.PostAsJsonAsync("/equipamentos", new { nome, tipoId, ativo }, TestContext.Current.CancellationToken);
+        cliente.PostAsJsonAsync("/equipamentos", new { nome, tipoId, ativo, papelMinimo = "Usuario" }, TestContext.Current.CancellationToken);
 
     private static async Task<EquipamentoResposta> CriarOkAsync(HttpClient cliente, string nome, Guid tipoId, bool ativo = true)
     {
@@ -44,7 +44,7 @@ public class EquipamentosTests(FabricaDaApi fabrica)
 
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
         var criada = await Json.LerAsync<EquipamentoResposta>(resposta);
-        Assert.Equal(new EquipamentoResposta(criada.Id, nome, tipo.Id, tipo.Nome, true), criada);
+        Assert.Equal(new EquipamentoResposta(criada.Id, nome, tipo.Id, tipo.Nome, true, Dominio.Papel.Usuario, null), criada);
         Assert.Equal($"/equipamentos/{criada.Id}", resposta.Headers.Location?.OriginalString);
     }
 
@@ -95,12 +95,12 @@ public class EquipamentosTests(FabricaDaApi fabrica)
         var ct = TestContext.Current.CancellationToken;
 
         var desativada = await cliente.PutAsJsonAsync(
-            $"/equipamentos/{maquina.Id}", new { nome = maquina.Nome, tipoId = tipo.Id, ativo = false }, ct);
+            $"/equipamentos/{maquina.Id}", new { nome = maquina.Nome, tipoId = tipo.Id, ativo = false, papelMinimo = "Usuario" }, ct);
         Assert.Equal(HttpStatusCode.OK, desativada.StatusCode);
         Assert.False((await Json.LerAsync<EquipamentoResposta>(desativada)).Ativo);
 
         var reativada = await cliente.PutAsJsonAsync(
-            $"/equipamentos/{maquina.Id}", new { nome = maquina.Nome, tipoId = tipo.Id, ativo = true }, ct);
+            $"/equipamentos/{maquina.Id}", new { nome = maquina.Nome, tipoId = tipo.Id, ativo = true, papelMinimo = "Usuario" }, ct);
         Assert.Equal(HttpStatusCode.OK, reativada.StatusCode);
         Assert.True((await Json.LerAsync<EquipamentoResposta>(reativada)).Ativo);
     }
@@ -114,7 +114,7 @@ public class EquipamentosTests(FabricaDaApi fabrica)
         var ct = TestContext.Current.CancellationToken;
 
         var resposta = await cliente.PutAsJsonAsync(
-            $"/equipamentos/{inativa.Id}", new { nome = NovoNome("Renomeada"), tipoId = tipo.Id }, ct);
+            $"/equipamentos/{inativa.Id}", new { nome = NovoNome("Renomeada"), tipoId = tipo.Id, papelMinimo = "Usuario" }, ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
         using var corpo = await Json.DocumentoAsync(resposta);
@@ -133,7 +133,7 @@ public class EquipamentosTests(FabricaDaApi fabrica)
 
         var resposta = await cliente.PutAsJsonAsync(
             $"/equipamentos/{maquina.Id}",
-            new { nome = maquina.Nome, tipoId = outro.Id, ativo = true },
+            new { nome = maquina.Nome, tipoId = outro.Id, ativo = true, papelMinimo = "Usuario" },
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
@@ -152,7 +152,7 @@ public class EquipamentosTests(FabricaDaApi fabrica)
 
         var post = await CriarAsync(cliente, NovoNome(), Guid.NewGuid());
         var put = await cliente.PutAsJsonAsync(
-            $"/equipamentos/{maquina.Id}", new { nome = maquina.Nome, tipoId = Guid.NewGuid(), ativo = true }, ct);
+            $"/equipamentos/{maquina.Id}", new { nome = maquina.Nome, tipoId = Guid.NewGuid(), ativo = true, papelMinimo = "Usuario" }, ct);
 
         foreach (var resposta in new[] { post, put })
         {
@@ -202,9 +202,9 @@ public class EquipamentosTests(FabricaDaApi fabrica)
         var ct = TestContext.Current.CancellationToken;
 
         var proprio = await cliente.PutAsJsonAsync(
-            $"/equipamentos/{a.Id}", new { nome = a.Nome, tipoId = tipo.Id, ativo = false }, ct);
+            $"/equipamentos/{a.Id}", new { nome = a.Nome, tipoId = tipo.Id, ativo = false, papelMinimo = "Usuario" }, ct);
         var deOutra = await cliente.PutAsJsonAsync(
-            $"/equipamentos/{b.Id}", new { nome = a.Nome.ToUpperInvariant(), tipoId = tipo.Id, ativo = true }, ct);
+            $"/equipamentos/{b.Id}", new { nome = a.Nome.ToUpperInvariant(), tipoId = tipo.Id, ativo = true, papelMinimo = "Usuario" }, ct);
 
         Assert.Equal(HttpStatusCode.OK, proprio.StatusCode);
         await TiposDeEquipamentoTests.ConferirConflitoAsync(deOutra, "Já existe uma máquina com este nome.");
@@ -235,7 +235,7 @@ public class EquipamentosTests(FabricaDaApi fabrica)
 
         var get = await cliente.GetAsync($"/equipamentos/{Guid.NewGuid()}", ct);
         var put = await cliente.PutAsJsonAsync(
-            $"/equipamentos/{Guid.NewGuid()}", new { nome = NovoNome(), tipoId = tipo.Id, ativo = true }, ct);
+            $"/equipamentos/{Guid.NewGuid()}", new { nome = NovoNome(), tipoId = tipo.Id, ativo = true, papelMinimo = "Usuario" }, ct);
         var naoGuid = await cliente.GetAsync("/equipamentos/abc", ct);
 
         Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
@@ -258,7 +258,7 @@ public class EquipamentosTests(FabricaDaApi fabrica)
         HttpClient cliente, EquipamentoResposta m, string? nome = null, Guid? tipoId = null, bool? ativo = null) =>
         cliente.PutAsJsonAsync(
             $"/equipamentos/{m.Id}",
-            new { nome = nome ?? m.Nome, tipoId = tipoId ?? m.TipoId, ativo = ativo ?? m.Ativo },
+            new { nome = nome ?? m.Nome, tipoId = tipoId ?? m.TipoId, ativo = ativo ?? m.Ativo, papelMinimo = m.PapelMinimo.ToString(), janela = AuxiliarDeReservas.Janela(m.Janela) },
             TestContext.Current.CancellationToken);
 
     [Fact]

@@ -87,7 +87,7 @@ public class InicioTests : ContextoDoWeb
             "Beto Equipe", revogadoEm, revogadoEm is null ? null : "Beto Equipe", revogadoEm is null ? null : "Motivo");
 
     private static EquipamentoResposta Maquina(string nome, bool ativa = true) =>
-        new(Guid.NewGuid(), nome, TipoFdm, "Impressora FDM", ativa);
+        new(Guid.NewGuid(), nome, TipoFdm, "Impressora FDM", ativa, Dominio.Papel.Usuario, null);
 
     private IRenderedComponent<Inicio> Abrir(Papel papel = Papel.Usuario, string nome = "Carla Coordenadora")
     {

@@ -32,17 +32,17 @@ public class MaquinasTests : ContextoDoWeb
     /// <summary>O catálogo da API falsa: os pedidos de criar e alterar mexem nestas listas, e o GET as devolve.</summary>
     private List<TipoDeEquipamentoResposta> TiposDaApi { get; } =
     [
-        new(TipoFdm, "Impressora FDM", 720),
-        new(TipoResina, "Impressora de resina", 480),
-        new(TipoLaser, "Cortadora a laser", 150),
+        new(TipoFdm, "Impressora FDM", 720, true),
+        new(TipoResina, "Impressora de resina", 480, true),
+        new(TipoLaser, "Cortadora a laser", 150, true),
     ];
 
     private List<EquipamentoResposta> MaquinasDaApi { get; } =
     [
-        new(Fdm1, "Impressora FDM 1", TipoFdm, "Impressora FDM", true),
-        new(Fdm2, "Impressora FDM 2", TipoFdm, "Impressora FDM", true),
-        new(Resina1, "Impressora de resina", TipoResina, "Impressora de resina", true),
-        new(Scanner, "Scanner 3D", TipoResina, "Impressora de resina", false),
+        new(Fdm1, "Impressora FDM 1", TipoFdm, "Impressora FDM", true, Dominio.Papel.Usuario, null),
+        new(Fdm2, "Impressora FDM 2", TipoFdm, "Impressora FDM", true, Dominio.Papel.Usuario, null),
+        new(Resina1, "Impressora de resina", TipoResina, "Impressora de resina", true, Dominio.Papel.Usuario, null),
+        new(Scanner, "Scanner 3D", TipoResina, "Impressora de resina", false, Dominio.Papel.Usuario, null),
     ];
 
     /// <summary>As respostas dos pedidos que gravam. Quem as troca num teste devolve o 409, o 400 e o resto.</summary>
@@ -88,14 +88,14 @@ public class MaquinasTests : ContextoDoWeb
         var minutos = corpo.GetProperty("duracaoMaximaPessoalMinutos").GetInt32();
         if (pedido.Metodo == HttpMethod.Post)
         {
-            var novo = new TipoDeEquipamentoResposta(Guid.NewGuid(), nome, minutos);
+            var novo = new TipoDeEquipamentoResposta(Guid.NewGuid(), nome, minutos, true);
             TiposDaApi.Add(novo);
             return ManipuladorFalso.Json(HttpStatusCode.Created, novo);
         }
 
         var id = Guid.Parse(pedido.Caminho.Split('/')[2]);
         var indice = TiposDaApi.FindIndex(t => t.Id == id);
-        TiposDaApi[indice] = new TipoDeEquipamentoResposta(id, nome, minutos);
+        TiposDaApi[indice] = new TipoDeEquipamentoResposta(id, nome, minutos, true);
         return ManipuladorFalso.Json(HttpStatusCode.OK, TiposDaApi[indice]);
     }
 
@@ -108,14 +108,14 @@ public class MaquinasTests : ContextoDoWeb
         var tipo = TiposDaApi.First(t => t.Id == tipoId);
         if (pedido.Metodo == HttpMethod.Post)
         {
-            var nova = new EquipamentoResposta(Guid.NewGuid(), nome, tipoId, tipo.Nome, ativo);
+            var nova = new EquipamentoResposta(Guid.NewGuid(), nome, tipoId, tipo.Nome, ativo, Papel.Usuario, null);
             MaquinasDaApi.Add(nova);
             return ManipuladorFalso.Json(HttpStatusCode.Created, nova);
         }
 
         var id = Guid.Parse(pedido.Caminho.Split('/')[2]);
         var indice = MaquinasDaApi.FindIndex(m => m.Id == id);
-        MaquinasDaApi[indice] = new EquipamentoResposta(id, nome, tipoId, tipo.Nome, ativo);
+        MaquinasDaApi[indice] = new EquipamentoResposta(id, nome, tipoId, tipo.Nome, ativo, Papel.Usuario, null);
         return ManipuladorFalso.Json(HttpStatusCode.OK, MaquinasDaApi[indice]);
     }
 

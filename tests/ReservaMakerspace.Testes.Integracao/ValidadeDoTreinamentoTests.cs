@@ -30,7 +30,7 @@ public class ValidadeDoTreinamentoTests(BancosDeTeste bancos) : IClassFixture<Ba
         using var daCoordenacao = fabrica.Contas.ClienteCom(coordenacao.Token);
         var resposta = await daCoordenacao.PostAsJsonAsync(
             "/tipos-de-equipamento",
-            new { nome = "Impressora 3D FDM", duracaoMaximaPessoalMinutos = 120 },
+            new { nome = "Impressora 3D FDM", duracaoMaximaPessoalMinutos = 120, exigeTreinamento = true },
             TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
         var tipo = await Json.LerAsync<TipoDeEquipamentoResposta>(resposta);

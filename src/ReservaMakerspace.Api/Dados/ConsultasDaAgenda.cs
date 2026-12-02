@@ -93,9 +93,14 @@ public static class ConsultasDaAgenda
     /// revogação, que não travam a máquina). Sem este filtro, a trava 2 recusaria uma desmarcação por "outra" máquina
     /// livre que é a própria máquina pedida.
     /// </summary>
-    public static Task<List<EquipamentoResposta>> MaquinasLivresAsync(
-        this MakerspaceDbContext banco, Guid tipoId, DateTimeOffset inicio, DateTimeOffset fim, Guid? exceto = null) =>
-        banco.Equipamentos.AsNoTracking()
+    public static async Task<List<EquipamentoResposta>> MaquinasLivresAsync(
+        this MakerspaceDbContext banco,
+        Guid tipoId,
+        DateTimeOffset inicio,
+        DateTimeOffset fim,
+        Guid? exceto = null)
+    {
+        var candidatas = await banco.Equipamentos.AsNoTracking().Include(e => e.Tipo)
             .Where(e => e.TipoId == tipoId
                 && e.Id != exceto
                 && e.Ativo
@@ -110,6 +115,10 @@ public static class ConsultasDaAgenda
                     && m.Inicio < fim
                     && inicio < m.Fim))
             .OrderBy(e => e.Nome).ThenBy(e => e.Id)
-            .Select(e => new EquipamentoResposta(e.Id, e.Nome, e.TipoId, e.Tipo.Nome, e.Ativo))
             .ToListAsync();
+
+        return candidatas
+            .Select(e => e.Resposta())
+            .ToList();
+    }
 }

@@ -261,7 +261,7 @@ public class ReservasComRelogioTests(BancosDeTeste bancos) : IClassFixture<Banco
     private static Task<HttpResponseMessage> AlterarAsync(HttpClient cliente, EquipamentoResposta m, bool ativo) =>
         cliente.PutAsJsonAsync(
             $"/equipamentos/{m.Id}",
-            new { nome = m.Nome, tipoId = m.TipoId, ativo },
+            new { nome = m.Nome, tipoId = m.TipoId, ativo, papelMinimo = "Usuario" },
             TestContext.Current.CancellationToken);
 
     [Fact]

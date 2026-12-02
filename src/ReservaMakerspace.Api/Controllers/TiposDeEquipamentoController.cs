@@ -43,6 +43,7 @@ public class TiposDeEquipamentoController(MakerspaceDbContext banco) : Controlle
         {
             Nome = pedido.Nome.Trim(),
             DuracaoMaximaPessoal = TimeSpan.FromMinutes(pedido.DuracaoMaximaPessoalMinutos!.Value),
+            ExigeTreinamento = pedido.ExigeTreinamento!.Value,
         };
         banco.TiposDeEquipamento.Add(tipo);
 
@@ -68,6 +69,8 @@ public class TiposDeEquipamentoController(MakerspaceDbContext banco) : Controlle
 
         tipo.Nome = pedido.Nome.Trim();
         tipo.DuracaoMaximaPessoal = TimeSpan.FromMinutes(pedido.DuracaoMaximaPessoalMinutos!.Value);
+        // Não mexe nas reservas já feitas (plano do 1.12, decisão 7): a regra 3 vale daqui em diante.
+        tipo.ExigeTreinamento = pedido.ExigeTreinamento!.Value;
 
         if (await GravarAsync() is { } conflito)
         {
@@ -101,5 +104,5 @@ public class TiposDeEquipamentoController(MakerspaceDbContext banco) : Controlle
             detail: "Tipo de equipamento não encontrado.");
 
     private static TipoDeEquipamentoResposta Resposta(TipoDeEquipamento t) =>
-        new(t.Id, t.Nome, (int)t.DuracaoMaximaPessoal.TotalMinutes);
+        new(t.Id, t.Nome, (int)t.DuracaoMaximaPessoal.TotalMinutes, t.ExigeTreinamento);
 }

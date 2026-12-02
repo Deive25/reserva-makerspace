@@ -27,25 +27,24 @@ public class EquipamentosController(MakerspaceDbContext banco, TimeProvider relo
     [HttpGet]
     [ProducesResponseType<List<EquipamentoResposta>>(StatusCodes.Status200OK)]
     public async Task<List<EquipamentoResposta>> Listar() =>
-        await banco.Equipamentos.AsNoTracking()
+        (await banco.Equipamentos.AsNoTracking().Include(e => e.Tipo)
             .OrderBy(e => e.Tipo.Nome).ThenBy(e => e.Nome).ThenBy(e => e.Id)
-            .Select(e => new EquipamentoResposta(e.Id, e.Nome, e.TipoId, e.Tipo.Nome, e.Ativo))
-            .ToListAsync();
+            .ToListAsync())
+        .Select(e => e.Resposta())
+        .ToList();
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<EquipamentoResposta>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Buscar(Guid id)
     {
-        var maquina = await banco.Equipamentos.AsNoTracking()
-            .Where(e => e.Id == id)
-            .Select(e => new EquipamentoResposta(e.Id, e.Nome, e.TipoId, e.Tipo.Nome, e.Ativo))
-            .FirstOrDefaultAsync();
-        return maquina is null ? NaoEncontrado() : Ok(maquina);
+        var maquina = await banco.Equipamentos.AsNoTracking().Include(e => e.Tipo).FirstOrDefaultAsync(e => e.Id == id);
+        return maquina is null ? NaoEncontrado() : Ok(maquina.Resposta());
     }
 
     /// <summary>
     /// As máquinas ativas do tipo sem reserva ativa que cruze <c>[inicio, fim)</c>, em ordem de nome (plano do 1.6,
-    /// decisão 1). Sem limite de janela: a resposta tem no máximo as máquinas do tipo, qualquer que seja o intervalo.
+    /// decisão 1). Sem limite de janela da agenda: a resposta tem no máximo as máquinas do tipo, qualquer que seja o intervalo.
+    /// Fica de fora a máquina fora da janela de disponibilidade e a de papel mínimo acima do de quem pergunta (plano do 1.12, decisão 6).
     /// </summary>
     [HttpGet("/disponibilidade")]
     [ProducesResponseType<List<EquipamentoResposta>>(StatusCodes.Status200OK)]
@@ -140,6 +139,8 @@ public class EquipamentosController(MakerspaceDbContext banco, TimeProvider relo
             TipoId = tipo.Id,
             Tipo = tipo,
             Ativo = pedido.Ativo!.Value,
+            PapelMinimo = pedido.PapelMinimo!.Value,
+            Janela = pedido.Janela.ParaOADominio(),
         };
         banco.Equipamentos.Add(maquina);
 
@@ -202,6 +203,9 @@ public class EquipamentosController(MakerspaceDbContext banco, TimeProvider relo
         maquina.Nome = pedido.Nome.Trim();
         maquina.Tipo = tipo;
         maquina.Ativo = pedido.Ativo!.Value;
+        // Mudar o papel ou a janela não mexe nas reservas já feitas (plano do 1.12, decisão 7): a regra vale daqui em diante.
+        maquina.PapelMinimo = pedido.PapelMinimo!.Value;
+        maquina.Janela = pedido.Janela.ParaOADominio();
 
         if (await GravarAsync() is { } conflito)
         {
@@ -245,5 +249,5 @@ public class EquipamentosController(MakerspaceDbContext banco, TimeProvider relo
             title: TitulosDeErro.Para(StatusCodes.Status404NotFound),
             detail: "Máquina não encontrada.");
 
-    private static EquipamentoResposta Resposta(Equipamento e) => new(e.Id, e.Nome, e.TipoId, e.Tipo.Nome, e.Ativo);
+    private static EquipamentoResposta Resposta(Equipamento e) => e.Resposta();
 }

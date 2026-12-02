@@ -38,17 +38,17 @@ public abstract class ContextoDaAgenda : ContextoDoWeb
 
     protected static readonly TipoDeEquipamentoResposta[] Tipos =
     [
-        new(TipoFdm, "Impressora FDM", 720),
-        new(TipoResina, "Impressora de resina", 480),
+        new(TipoFdm, "Impressora FDM", 720, true),
+        new(TipoResina, "Impressora de resina", 480, true),
     ];
 
     protected static readonly EquipamentoResposta[] Maquinas =
     [
-        new(Fdm1, "Impressora FDM 1", TipoFdm, "Impressora FDM", true),
-        new(Fdm2, "Impressora FDM 2", TipoFdm, "Impressora FDM", true),
-        new(Fdm3, "Impressora FDM 3", TipoFdm, "Impressora FDM", true),
-        new(Resina, "Impressora de resina", TipoResina, "Impressora de resina", true),
-        new(ScannerInativo, "Scanner 3D", TipoResina, "Impressora de resina", false),
+        new(Fdm1, "Impressora FDM 1", TipoFdm, "Impressora FDM", true, Dominio.Papel.Usuario, null),
+        new(Fdm2, "Impressora FDM 2", TipoFdm, "Impressora FDM", true, Dominio.Papel.Usuario, null),
+        new(Fdm3, "Impressora FDM 3", TipoFdm, "Impressora FDM", true, Dominio.Papel.Usuario, null),
+        new(Resina, "Impressora de resina", TipoResina, "Impressora de resina", true, Dominio.Papel.Usuario, null),
+        new(ScannerInativo, "Scanner 3D", TipoResina, "Impressora de resina", false, Dominio.Papel.Usuario, null),
     ];
 
     /// <summary>As reservas e as manutenções que a agenda de <b>qualquer</b> máquina devolve.</summary>

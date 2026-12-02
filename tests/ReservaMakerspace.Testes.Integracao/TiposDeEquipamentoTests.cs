@@ -30,7 +30,7 @@ public class TiposDeEquipamentoTests(FabricaDaApi fabrica)
     private static Task<HttpResponseMessage> CriarAsync(HttpClient cliente, string nome, int minutos = 120) =>
         cliente.PostAsJsonAsync(
             "/tipos-de-equipamento",
-            new { nome, duracaoMaximaPessoalMinutos = minutos },
+            new { nome, duracaoMaximaPessoalMinutos = minutos, exigeTreinamento = true },
             TestContext.Current.CancellationToken);
 
     [Fact]
@@ -80,11 +80,11 @@ public class TiposDeEquipamentoTests(FabricaDaApi fabrica)
 
         var resposta = await cliente.PutAsJsonAsync(
             $"/tipos-de-equipamento/{criado.Id}",
-            new { nome = novoNome, duracaoMaximaPessoalMinutos = 480 },
+            new { nome = novoNome, duracaoMaximaPessoalMinutos = 480, exigeTreinamento = true },
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
-        Assert.Equal(new TipoDeEquipamentoResposta(criado.Id, novoNome, 480), await Json.LerAsync<TipoDeEquipamentoResposta>(resposta));
+        Assert.Equal(new TipoDeEquipamentoResposta(criado.Id, novoNome, 480, true), await Json.LerAsync<TipoDeEquipamentoResposta>(resposta));
         var busca = await Json.LerAsync<TipoDeEquipamentoResposta>(
             await cliente.GetAsync($"/tipos-de-equipamento/{criado.Id}", TestContext.Current.CancellationToken));
         Assert.Equal(novoNome, busca.Nome);
@@ -99,7 +99,7 @@ public class TiposDeEquipamentoTests(FabricaDaApi fabrica)
 
         var resposta = await cliente.PutAsJsonAsync(
             $"/tipos-de-equipamento/{criado.Id}",
-            new { nome = criado.Nome, duracaoMaximaPessoalMinutos = 60 },
+            new { nome = criado.Nome, duracaoMaximaPessoalMinutos = 60, exigeTreinamento = true },
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
@@ -114,7 +114,7 @@ public class TiposDeEquipamentoTests(FabricaDaApi fabrica)
 
         var resposta = await cliente.PutAsJsonAsync(
             $"/tipos-de-equipamento/{b.Id}",
-            new { nome = a.Nome.ToUpperInvariant(), duracaoMaximaPessoalMinutos = 60 },
+            new { nome = a.Nome.ToUpperInvariant(), duracaoMaximaPessoalMinutos = 60, exigeTreinamento = true },
             TestContext.Current.CancellationToken);
 
         await ConferirConflitoAsync(resposta, "Já existe um tipo com este nome.");
@@ -139,10 +139,10 @@ public class TiposDeEquipamentoTests(FabricaDaApi fabrica)
     }
 
     [Theory]
-    [InlineData("""{"nome":"{n}","duracaoMaximaPessoalMinutos":"120"}""")]
-    [InlineData("""{"nome":"{n}","duracaoMaximaPessoalMinutos":2.5}""")]
-    [InlineData("""{"nome":"{n}"}""")]
-    [InlineData("""{"nome":"{n}","duracaoMaximaPessoalMinutos":null}""")]
+    [InlineData("""{"nome":"{n}","duracaoMaximaPessoalMinutos":"120","exigeTreinamento":true}""")]
+    [InlineData("""{"nome":"{n}","duracaoMaximaPessoalMinutos":2.5,"exigeTreinamento":true}""")]
+    [InlineData("""{"nome":"{n}","exigeTreinamento":true}""")]
+    [InlineData("""{"nome":"{n}","duracaoMaximaPessoalMinutos":null,"exigeTreinamento":true}""")]
     public async Task Duracao_em_texto_decimal_ou_ausente_responde_400(string modelo)
     {
         using var cliente = await ClienteDaCoordenacaoAsync();
@@ -212,7 +212,7 @@ public class TiposDeEquipamentoTests(FabricaDaApi fabrica)
 
         var get = await cliente.GetAsync($"/tipos-de-equipamento/{Guid.NewGuid()}", ct);
         var put = await cliente.PutAsJsonAsync(
-            $"/tipos-de-equipamento/{Guid.NewGuid()}", new { nome = NovoNome(), duracaoMaximaPessoalMinutos = 60 }, ct);
+            $"/tipos-de-equipamento/{Guid.NewGuid()}", new { nome = NovoNome(), duracaoMaximaPessoalMinutos = 60, exigeTreinamento = true }, ct);
         var naoGuid = await cliente.GetAsync("/tipos-de-equipamento/abc", ct);
 
         Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
