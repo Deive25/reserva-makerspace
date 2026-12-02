@@ -392,7 +392,7 @@ public class PessoasTests : ContextoDoWeb
         var app = AbrirApp("/pessoas");
         app.WaitForState(() => app.FindAll(".pessoas").Count > 0);
         Assert.Contains("Pessoas", app.FindAll("nav a").Select(a => a.TextContent));
-        Assert.Contains("Máquinas", app.FindAll("nav a").Select(a => a.TextContent));
+        Assert.Contains("Máquinas e itens", app.FindAll("nav a").Select(a => a.TextContent));
 
         app.Find($"#papel-{Carla.Id}").Change("Equipe");
         app.FindAll(".pessoas > li").Single(l => l.TextContent.Contains("Carla Coordenadora", StringComparison.Ordinal))
@@ -402,7 +402,7 @@ public class PessoasTests : ContextoDoWeb
         app.WaitForAssertion(() => Assert.Contains("Esta página não é do seu papel.", app.Markup));
         var menu = app.FindAll("nav a").Select(a => a.TextContent).ToList();
         Assert.DoesNotContain("Pessoas", menu);
-        Assert.DoesNotContain("Máquinas", menu);
+        Assert.DoesNotContain("Máquinas e itens", menu);
         Assert.Contains("Reservas", menu);
         Assert.Empty(app.FindAll(".pessoas"));
         Assert.Equal("/pessoas", Caminho);

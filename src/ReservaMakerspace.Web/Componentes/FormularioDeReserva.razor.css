@@ -44,3 +44,10 @@ textarea {
     padding-left: 1.1rem;
     font-size: 0.9rem;
 }
+
+/* "Disponível seg–sex, 8h–18h · Equipe e Coordenação · Sem treinamento": discreta, logo abaixo do nome da máquina. */
+.regras-da-maquina {
+    margin: -0.4rem 0 0.6rem;
+    font-size: 0.85rem;
+    color: var(--texto2);
+}

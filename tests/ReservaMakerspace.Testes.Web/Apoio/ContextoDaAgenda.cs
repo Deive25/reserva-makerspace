@@ -51,6 +51,12 @@ public abstract class ContextoDaAgenda : ContextoDoWeb
         new(ScannerInativo, "Scanner 3D", TipoResina, "Impressora de resina", false, Dominio.Papel.Usuario, null),
     ];
 
+    /// <summary>O catálogo que a API falsa devolve: começa igual a <see cref="Tipos"/>, e o teste pode acrescentar tipos.</summary>
+    protected List<TipoDeEquipamentoResposta> CatalogoDeTipos { get; } = [.. Tipos];
+
+    /// <summary>As máquinas que a API falsa devolve: começam iguais a <see cref="Maquinas"/>, e o teste pode acrescentar máquinas.</summary>
+    protected List<EquipamentoResposta> CatalogoDeMaquinas { get; } = [.. Maquinas];
+
     /// <summary>As reservas e as manutenções que a agenda de <b>qualquer</b> máquina devolve.</summary>
     protected List<ReservaNaAgenda> ReservasDaAgenda { get; } = [];
 
@@ -79,18 +85,18 @@ public abstract class ContextoDaAgenda : ContextoDoWeb
         var caminho = pedido.Caminho;
         if (pedido.Metodo == HttpMethod.Get && caminho == "/tipos-de-equipamento")
         {
-            return Task.FromResult(ManipuladorFalso.Json(HttpStatusCode.OK, Tipos));
+            return Task.FromResult(ManipuladorFalso.Json(HttpStatusCode.OK, CatalogoDeTipos));
         }
 
         if (pedido.Metodo == HttpMethod.Get && caminho == "/equipamentos")
         {
-            return Task.FromResult(ManipuladorFalso.Json(HttpStatusCode.OK, Maquinas));
+            return Task.FromResult(ManipuladorFalso.Json(HttpStatusCode.OK, CatalogoDeMaquinas));
         }
 
         if (pedido.Metodo == HttpMethod.Get && caminho.StartsWith("/equipamentos/", StringComparison.Ordinal) && caminho.EndsWith("/agenda", StringComparison.Ordinal))
         {
             var id = Guid.Parse(caminho.Split('/')[2]);
-            var maquina = Maquinas.First(m => m.Id == id);
+            var maquina = CatalogoDeMaquinas.First(m => m.Id == id);
             var consulta = HttpUtility.ParseQueryString(pedido.Consulta);
             var agenda = new AgendaResposta(
                 id, maquina.Nome,

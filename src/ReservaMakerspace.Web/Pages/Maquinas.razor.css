@@ -114,3 +114,10 @@ li.vazio {
     max-width: 40rem;
     margin: 0 0 0.8rem;
 }
+
+/* A janela e o papel da máquina, numa linha discreta abaixo do nome. */
+.regras {
+    margin: 0.15rem 0 0;
+    font-size: 0.85rem;
+    color: var(--texto2);
+}

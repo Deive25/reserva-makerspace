@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json.Serialization;
 
 namespace ReservaMakerspace.Contratos.Equipamentos;
 
@@ -19,7 +18,6 @@ public class PedidoDeTipoDeEquipamento
     /// Se falso, as máquinas do tipo dispensam o treinamento (um "item", como a estação de solda). Obrigatório no PUT
     /// pelo mesmo motivo do <c>Ativo</c> da máquina: um PUT que só renomeia não pode mudar a regra sem querer.
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [Required(ErrorMessage = "Informe se o tipo exige treinamento.")]
     public bool? ExigeTreinamento { get; set; }
 }

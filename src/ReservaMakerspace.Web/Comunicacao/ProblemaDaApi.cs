@@ -24,6 +24,29 @@ public sealed record ProblemaDaApi(
     /// <summary>O texto para mostrar: o <c>detail</c> da API, ou uma frase genérica quando a resposta não trouxe nenhum.</summary>
     public string Mensagem => string.IsNullOrWhiteSpace(Detalhe) ? "Não foi possível concluir o pedido." : Detalhe;
 
+    /// <summary>
+    /// O nome do campo de uma chave de <c>errors</c>. O 400 do formato de um campo vem como <c>janela.abreAs</c>; quando o JSON
+    /// recusa o valor, vem com o caminho JSON (<c>$.janela.abreAs</c>, <c>$.janela.dias[0]</c>). As duas viram <c>janela.abreAs</c> e
+    /// <c>janela.dias</c>, para o formulário achar o campo pelo mesmo nome.
+    /// </summary>
+    public static string NomeDoCampo(string chave)
+    {
+        var nome = chave.StartsWith("$.", StringComparison.Ordinal) ? chave[2..] : chave;
+        return System.Text.RegularExpressions.Regex.Replace(nome, @"\[\d+\]", "");
+    }
+
+    /// <summary>As mensagens do 400 de um campo, nos dois formatos de chave (<see cref="NomeDoCampo"/>); vazio fora de um 400.</summary>
+    public IEnumerable<string> ErrosDoCampo(string campo) =>
+        Status == HttpStatusCode.BadRequest
+            ? Erros.Where(e => string.Equals(NomeDoCampo(e.Key), campo, StringComparison.OrdinalIgnoreCase)).SelectMany(e => e.Value)
+            : [];
+
+    /// <summary>As mensagens do 400 de campos que o formulário não mostra: os que não estão em <paramref name="camposDoFormulario"/>.</summary>
+    public IEnumerable<string> ErrosForaDe(IReadOnlyCollection<string> camposDoFormulario) =>
+        Status == HttpStatusCode.BadRequest
+            ? Erros.Where(e => !camposDoFormulario.Contains(NomeDoCampo(e.Key), StringComparer.OrdinalIgnoreCase)).SelectMany(e => e.Value)
+            : [];
+
     public static async Task<ProblemaDaApi> LerAsync(HttpResponseMessage resposta, CancellationToken cancelamento = default)
     {
         string? detalhe = null;

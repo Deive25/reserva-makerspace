@@ -23,4 +23,18 @@ public class PapeisTests
         Assert.False(Papeis.EhDaEquipe(Pessoa()));
         Assert.False(Papeis.EhDaEquipe(new ClaimsPrincipal(new ClaimsIdentity())));
     }
+
+    [Theory]
+    [InlineData(nameof(Papel.Coordenacao), true)]
+    [InlineData(nameof(Papel.Equipe), false)]
+    [InlineData(nameof(Papel.Usuario), false)]
+    public void EhDaCoordenacao_vale_so_para_a_Coordenacao(string papel, bool esperado) =>
+        Assert.Equal(esperado, Papeis.EhDaCoordenacao(Pessoa(papel)));
+
+    [Theory]
+    [InlineData(Papel.Usuario, null)]
+    [InlineData(Papel.Equipe, "Equipe e Coordenação")]
+    [InlineData(Papel.Coordenacao, "Só Coordenação")]
+    public void O_papel_minimo_da_maquina_sai_em_portugues_e_o_Usuario_nao_e_restricao(Papel minimo, string? esperado) =>
+        Assert.Equal(esperado, Papeis.RotuloDoMinimo(minimo));
 }
