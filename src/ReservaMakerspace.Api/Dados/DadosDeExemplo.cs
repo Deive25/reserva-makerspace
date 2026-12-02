@@ -10,17 +10,36 @@ namespace ReservaMakerspace.Api.Dados;
 /// </summary>
 public static class DadosDeExemplo
 {
-    private sealed record TipoDeExemplo(string Nome, int Minutos, string[] Maquinas, string[]? Inativas = null);
+    // O papel mínimo e a janela valem para todas as máquinas do tipo de exemplo (plano do 1.12, decisão 11).
+    private sealed record TipoDeExemplo(
+        string Nome,
+        int Minutos,
+        string[] Maquinas,
+        string[]? Inativas = null,
+        bool ExigeTreinamento = true,
+        Papel PapelMinimo = Papel.Usuario,
+        JanelaDeDisponibilidade? Janela = null);
 
     private sealed record PessoaDeExemplo(string Nome, string Email, Papel Papel);
 
     private static readonly TipoDeExemplo[] Tipos =
     [
-        new("Cortadora a laser", 120, ["Cortadora a laser"]),
+        // Só a Equipe reserva a cortadora: o aluno pede ao bolsista, como na história do parque (1.12, decisão 11).
+        new("Cortadora a laser", 120, ["Cortadora a laser"], PapelMinimo: Papel.Equipe),
         new("Impressora 3D FDM", 720, ["Impressora FDM 1", "Impressora FDM 2", "Impressora FDM 3"]),
         new("Impressora 3D de resina", 480, ["Impressora de resina"]),
         // A máquina inativa existe para mostrar, na tela e nos testes, o caso da máquina fora de uso.
         new("Scanner 3D", 120, [], Inativas: ["Scanner 3D"]),
+        // Um "item": sem treinamento, e só em dia útil, das 8h às 18h (a janela mostra a regra nas telas).
+        new(
+            "Estação de solda",
+            240,
+            ["Estação de solda 1", "Estação de solda 2"],
+            ExigeTreinamento: false,
+            Janela: new JanelaDeDisponibilidade(
+                [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday],
+                new TimeOnly(8, 0),
+                new TimeOnly(18, 0))),
     ];
 
     // O domínio .example é reservado: nenhum e-mail enviado a ele chega a alguém.
@@ -74,11 +93,20 @@ public static class DadosDeExemplo
             {
                 Nome = exemplo.Nome,
                 DuracaoMaximaPessoal = TimeSpan.FromMinutes(exemplo.Minutos),
+                ExigeTreinamento = exemplo.ExigeTreinamento,
             };
             banco.TiposDeEquipamento.Add(tipo);
             foreach (var nome in exemplo.Maquinas)
             {
-                banco.Equipamentos.Add(new Equipamento { Nome = nome, Tipo = tipo, Ativo = true });
+                banco.Equipamentos.Add(new Equipamento
+                {
+                    Nome = nome,
+                    Tipo = tipo,
+                    Ativo = true,
+                    PapelMinimo = exemplo.PapelMinimo,
+                    // Uma cópia por máquina: o EF Core não deixa duas entidades dividirem o mesmo objeto de tipo complexo.
+                    Janela = exemplo.Janela is { } j ? new JanelaDeDisponibilidade(j.Dias, j.AbreAs, j.FechaAs) : null,
+                });
             }
 
             foreach (var nome in exemplo.Inativas ?? [])
@@ -174,7 +202,8 @@ public static class DadosDeExemplo
         int CriadaHaDias,
         string? Solicitante = null,
         string? Descricao = null,
-        CancelamentoDeExemplo? Cancelamento = null);
+        CancelamentoDeExemplo? Cancelamento = null,
+        bool ProximoDiaUtil = false);
 
     private static readonly TimeSpan Brasilia = TimeSpan.FromHours(-3);
 
@@ -196,6 +225,9 @@ public static class DadosDeExemplo
         // Criada ontem, porque as 8h de hoje já podem ter passado quando a API sobe.
         new(EmailDoBeto, "Impressora FDM 2", 0, 8, 20, FinalidadeDaReserva.DemandaDoParque, 1),
         new(EmailDaCarla, "Cortadora a laser", 2, 10, 11, FinalidadeDaReserva.ProjetoPessoal, 0),
+        // Um item sem treinamento, dentro da janela da estação (seg–sex, 8h–18h): no próximo dia útil a partir de amanhã.
+        // É do Beto, e não da Ana, para ela não chegar ao limite de 2 pessoais e o visitante da demonstração poder reservar.
+        new(EmailDoBeto, "Estação de solda 1", 1, 14, 16, FinalidadeDaReserva.ProjetoPessoal, 0, ProximoDiaUtil: true),
     ];
 
     // Só se ainda não houver nenhuma reserva, e só para quem existe: uma pessoa sem conta, uma máquina renomeada ou um
@@ -223,8 +255,14 @@ public static class DadosDeExemplo
                 continue;
             }
 
-            var inicio = new DateTimeOffset(hoje.AddDays(exemplo.DiasDeHoje).AddHours(exemplo.HoraInicio), Brasilia);
-            var fim = new DateTimeOffset(hoje.AddDays(exemplo.DiasDeHoje).AddHours(exemplo.HoraFim), Brasilia);
+            var diasDeHoje = exemplo.DiasDeHoje;
+            while (exemplo.ProximoDiaUtil && hoje.AddDays(diasDeHoje).DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            {
+                diasDeHoje++;
+            }
+
+            var inicio = new DateTimeOffset(hoje.AddDays(diasDeHoje).AddHours(exemplo.HoraInicio), Brasilia);
+            var fim = new DateTimeOffset(hoje.AddDays(diasDeHoje).AddHours(exemplo.HoraFim), Brasilia);
             var criadaEm = agora.AddDays(-exemplo.CriadaHaDias);
 
             // O que a API leria do banco naquele momento: os treinamentos ainda não revogados e as pessoais ainda em pé.

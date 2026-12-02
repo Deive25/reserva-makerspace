@@ -44,8 +44,8 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
 
         using var cliente = fabrica.CreateClient();
 
-        Assert.Equal(4, await ContarAsync(connectionString, TotalDeTipos));
-        Assert.Equal(6, await ContarAsync(connectionString, TotalDeMaquinas));
+        Assert.Equal(5, await ContarAsync(connectionString, TotalDeTipos));
+        Assert.Equal(8, await ContarAsync(connectionString, TotalDeMaquinas));
         Assert.Equal(1, await ContarAsync(connectionString, TotalDeInativas));
         Assert.Equal(
             1,
@@ -116,8 +116,8 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
         await using var segunda = Fabrica(connectionString, senha: senha);
         using var outroCliente = segunda.CreateClient();
 
-        Assert.Equal(4, await ContarAsync(connectionString, TotalDeTipos));
-        Assert.Equal(6, await ContarAsync(connectionString, TotalDeMaquinas));
+        Assert.Equal(5, await ContarAsync(connectionString, TotalDeTipos));
+        Assert.Equal(8, await ContarAsync(connectionString, TotalDeMaquinas));
         Assert.Equal(3, await ContarAsync(connectionString, TotalDeUsuarios));
         Assert.Equal(1, await ContarAsync(connectionString, "SELECT count(*) FROM equipamentos WHERE nome = 'Laser renomeada'"));
         Assert.Equal(0, await ContarAsync(connectionString, "SELECT count(*) FROM equipamentos WHERE nome = 'Cortadora a laser'"));
@@ -132,8 +132,8 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
 
         using var cliente = fabrica.CreateClient();
 
-        Assert.Equal(4, await ContarAsync(connectionString, TotalDeTipos));
-        Assert.Equal(6, await ContarAsync(connectionString, TotalDeMaquinas));
+        Assert.Equal(5, await ContarAsync(connectionString, TotalDeTipos));
+        Assert.Equal(8, await ContarAsync(connectionString, TotalDeMaquinas));
         Assert.Equal(0, await ContarAsync(connectionString, TotalDeUsuarios));
     }
 
@@ -297,8 +297,8 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
         await using var fabrica = Fabrica(connectionString, senha: senha);
         using var cliente = fabrica.CreateClient();
 
-        Assert.Equal(8, await ContarAsync(connectionString, TotalDeReservas));
-        Assert.Equal(6, await ContarAsync(connectionString, "SELECT count(*) FROM reservas WHERE situacao = 'Ativa'"));
+        Assert.Equal(9, await ContarAsync(connectionString, TotalDeReservas));
+        Assert.Equal(7, await ContarAsync(connectionString, "SELECT count(*) FROM reservas WHERE situacao = 'Ativa'"));
         Assert.Equal(1, await ContarAsync(connectionString, "SELECT count(*) FROM reservas WHERE situacao = 'CanceladaPelaEquipe'"));
         Assert.Equal(1, await ContarAsync(connectionString, "SELECT count(*) FROM reservas WHERE situacao = 'CanceladaPeloDono'"));
 
@@ -340,7 +340,10 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
             TimeSpan.FromDays(7) - TimeSpan.FromHours(1),
             TimeSpan.FromDays(7) + TimeSpan.FromHours(1));
 
-        var doBeto = await MinhasReservasAsync(fabrica, EmailDoBeto, senha);
+        // Sem a da estação de solda (1.12), que tem o próprio teste: o dia dela depende do dia da semana de hoje.
+        var doBeto = (await MinhasReservasAsync(fabrica, EmailDoBeto, senha))
+            .Where(r => r.EquipamentoNome != "Estação de solda 1")
+            .ToList();
         Assert.Equal(3, doBeto.Count);
         var resina = doBeto[0];
         var laser = doBeto[1];
@@ -397,7 +400,7 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
             using var outroCliente = segunda.CreateClient();
         }
 
-        Assert.Equal(8, await ContarAsync(connectionString, TotalDeReservas));
+        Assert.Equal(9, await ContarAsync(connectionString, TotalDeReservas));
 
         var semSenha = await bancos.NovoBancoAsync();
         await using var fabricaSemSenha = Fabrica(semSenha, senha: null);
@@ -418,8 +421,153 @@ public class DadosDeExemploTests(BancosDeTeste bancos) : IClassFixture<BancosDeT
         await using var segunda = Fabrica(connectionString, senha: AuxiliarDeContas.NovaSenha());
         using var outroCliente = segunda.CreateClient();
 
-        // Sem os treinamentos de laser, saem a demanda do Beto e a pessoal da Carla; ficam as 6 outras.
-        Assert.Equal(6, await ContarAsync(connectionString, TotalDeReservas));
+        // Sem os treinamentos de laser, saem a demanda do Beto e a pessoal da Carla; ficam as 7 outras (a da estação de solda não pede treinamento).
+        Assert.Equal(7, await ContarAsync(connectionString, TotalDeReservas));
+    }
+
+    // ---- O recurso novo do 1.12: a cortadora só da Equipe e as estações de solda (plano do 1.12, decisão 11) ----
+
+    private static async Task<List<string>> LerLinhasAsync(string connectionString, string consulta)
+    {
+        await using var fonte = NpgsqlDataSource.Create(connectionString);
+        await using var cmd = fonte.CreateCommand(consulta);
+        await using var leitor = await cmd.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+        var linhas = new List<string>();
+        while (await leitor.ReadAsync(TestContext.Current.CancellationToken))
+        {
+            linhas.Add(leitor.GetString(0));
+        }
+
+        return linhas;
+    }
+
+    [Fact]
+    public async Task A_cortadora_e_so_da_Equipe_e_as_estacoes_de_solda_nao_exigem_treinamento_e_tem_janela_de_segunda_a_sexta()
+    {
+        var connectionString = await bancos.NovoBancoAsync();
+        await using var fabrica = Fabrica(connectionString, senha: AuxiliarDeContas.NovaSenha());
+        using var cliente = fabrica.CreateClient();
+
+        Assert.Equal(
+            [
+                "Cortadora a laser|Equipe|sem janela",
+                "Estação de solda 1|Usuario|{1,2,3,4,5} 08:00:00-18:00:00",
+                "Estação de solda 2|Usuario|{1,2,3,4,5} 08:00:00-18:00:00",
+                "Impressora FDM 1|Usuario|sem janela",
+                "Impressora FDM 2|Usuario|sem janela",
+                "Impressora FDM 3|Usuario|sem janela",
+                "Impressora de resina|Usuario|sem janela",
+                "Scanner 3D|Usuario|sem janela",
+            ],
+            await LerLinhasAsync(
+                connectionString,
+                """
+                SELECT nome || '|' || papel_minimo || '|' ||
+                    CASE WHEN dias_disponiveis IS NULL THEN 'sem janela'
+                         ELSE dias_disponiveis::text || ' ' || abre_as::text || '-' || fecha_as::text END
+                FROM equipamentos ORDER BY nome COLLATE "C"
+                """));
+        Assert.Equal(
+            ["Estação de solda|false|240"],
+            await LerLinhasAsync(
+                connectionString,
+                """
+                SELECT nome || '|' || exige_treinamento::text || '|' || (extract(epoch FROM duracao_maxima_pessoal) / 60)::int::text
+                FROM tipos_de_equipamento WHERE NOT exige_treinamento
+                """));
+        Assert.Equal(
+            4,
+            await ContarAsync(connectionString, "SELECT count(*) FROM tipos_de_equipamento WHERE exige_treinamento"));
+    }
+
+    [Fact]
+    public async Task A_reserva_do_Beto_na_estacao_de_solda_1_cai_no_proximo_dia_util_a_partir_de_amanha_das_14h_as_16h()
+    {
+        var connectionString = await bancos.NovoBancoAsync();
+        var senha = AuxiliarDeContas.NovaSenha();
+        await using var fabrica = Fabrica(connectionString, senha: senha);
+        using var cliente = fabrica.CreateClient();
+
+        var reserva = Assert.Single(
+            await MinhasReservasAsync(fabrica, EmailDoBeto, senha), r => r.EquipamentoNome == "Estação de solda 1");
+
+        Assert.Equal(FinalidadeDaReserva.ProjetoPessoal, reserva.Finalidade);
+        Assert.Equal(SituacaoDaReserva.Ativa, reserva.Situacao);
+        var hoje = TimeProvider.System.GetUtcNow().ToOffset(Brasilia).Date;
+        var diasAteLa = DiasDeHoje(reserva.Inicio);
+        var dia = hoje.AddDays(diasAteLa).DayOfWeek;
+        Assert.InRange(diasAteLa, 1, 3);
+        Assert.NotEqual(DayOfWeek.Saturday, dia);
+        Assert.NotEqual(DayOfWeek.Sunday, dia);
+        // O primeiro dia útil a partir de amanhã: os dias entre amanhã e ele são de fim de semana.
+        Assert.All(
+            Enumerable.Range(1, diasAteLa - 1),
+            d => Assert.True(hoje.AddDays(d).DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday));
+        Assert.Equal(14, reserva.Inicio.ToOffset(Brasilia).Hour);
+        Assert.Equal(16, reserva.Fim.ToOffset(Brasilia).Hour);
+    }
+
+    [Fact]
+    public async Task Todas_as_reservas_de_exemplo_que_ja_existiam_continuam_sendo_criadas_ao_lado_da_nova()
+    {
+        var connectionString = await bancos.NovoBancoAsync();
+        await using var fabrica = Fabrica(connectionString, senha: AuxiliarDeContas.NovaSenha());
+        using var cliente = fabrica.CreateClient();
+
+        var reservas = await LerLinhasAsync(
+            connectionString,
+            """
+            SELECT linha FROM (
+                SELECT u.nome || '|' || e.nome || '|' || r.finalidade || '|' || r.situacao AS linha
+                FROM reservas r
+                JOIN usuarios u ON u.id = r.operador_id
+                JOIN equipamentos e ON e.id = r.equipamento_id
+            ) t
+            ORDER BY linha COLLATE "C"
+            """);
+
+        Assert.Equal(
+            [
+                "Ana Aluna|Impressora FDM 1|ProjetoPessoal|Ativa",
+                "Ana Aluna|Impressora FDM 2|ProjetoPessoal|CanceladaPeloDono",
+                "Ana Aluna|Impressora FDM 3|ProjetoPessoal|Ativa",
+                "Ana Aluna|Impressora de resina|ProjetoPessoal|CanceladaPelaEquipe",
+                "Beto Bolsista|Cortadora a laser|DemandaDoParque|Ativa",
+                "Beto Bolsista|Estação de solda 1|ProjetoPessoal|Ativa",
+                "Beto Bolsista|Impressora FDM 2|DemandaDoParque|Ativa",
+                "Beto Bolsista|Impressora de resina|DemandaDoParque|Ativa",
+                "Carla Coordenadora|Cortadora a laser|ProjetoPessoal|Ativa",
+            ],
+            reservas);
+    }
+
+    [Fact]
+    public async Task A_Ana_reserva_uma_estacao_de_solda_sem_treinamento_e_nao_reserva_a_cortadora()
+    {
+        var connectionString = await bancos.NovoBancoAsync();
+        var senha = AuxiliarDeContas.NovaSenha();
+        await using var fabrica = Fabrica(connectionString, senha: senha);
+        var contas = new AuxiliarDeContas(fabrica, "", "");
+        using var daAna = contas.ClienteCom(await contas.EntrarAsync(EmailDaAna, senha));
+        var ct = TestContext.Current.CancellationToken;
+        var maquinas = await Json.LerAsync<List<ReservaMakerspace.Contratos.Equipamentos.EquipamentoResposta>>(
+            await daAna.GetAsync("/equipamentos", ct));
+        var solda2 = Assert.Single(maquinas, m => m.Nome == "Estação de solda 2");
+        var cortadora = Assert.Single(maquinas, m => m.Nome == "Cortadora a laser");
+        // O primeiro dia útil a partir de amanhã, 9h–10h em Brasília.
+        var dia = TimeProvider.System.GetUtcNow().ToOffset(Brasilia).Date.AddDays(1);
+        while (dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        {
+            dia = dia.AddDays(1);
+        }
+
+        var inicio = new DateTimeOffset(dia.AddHours(9), Brasilia);
+
+        var daSolda = await AuxiliarDeReservas.ReservarAsync(daAna, solda2.Id, inicio, inicio.AddHours(1));
+        var daCortadora = await AuxiliarDeReservas.ReservarAsync(daAna, cortadora.Id, inicio, inicio.AddHours(1));
+
+        Assert.Equal(System.Net.HttpStatusCode.Created, daSolda.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, daCortadora.StatusCode);
     }
 
     private static string PessoaComPapel(string email, string papel) =>
