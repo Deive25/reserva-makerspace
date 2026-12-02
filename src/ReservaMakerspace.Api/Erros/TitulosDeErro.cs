@@ -11,6 +11,7 @@ public static class TitulosDeErro
         [StatusCodes.Status404NotFound] = "Recurso não encontrado",
         [StatusCodes.Status409Conflict] = "Conflito",
         [StatusCodes.Status422UnprocessableEntity] = "Regra de negócio violada",
+        [StatusCodes.Status429TooManyRequests] = "Muitas tentativas",
         [StatusCodes.Status500InternalServerError] = "Erro interno",
     };
 

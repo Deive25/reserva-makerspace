@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ReservaMakerspace.Api.Autenticacao;
 using ReservaMakerspace.Api.Dados;
+using ReservaMakerspace.Api.Demonstracao;
 using ReservaMakerspace.Api.Erros;
 using ReservaMakerspace.Contratos.Contas;
 
@@ -17,6 +19,7 @@ public class AuthController(UserManager<Usuario> usuarios, EmissorDeToken emisso
 
     /// <summary>Cadastro público: sempre cria um Usuário (o pedido não tem campo de papel).</summary>
     [HttpPost("cadastro")]
+    [EnableRateLimiting(LimiteDeTentativas.Politica)]
     [ProducesResponseType<UsuarioResposta>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Cadastrar(PedidoDeCadastro pedido)
     {
@@ -48,6 +51,7 @@ public class AuthController(UserManager<Usuario> usuarios, EmissorDeToken emisso
 
     /// <summary>E-mail inexistente e senha errada dão a mesma resposta, para não revelar quais e-mails têm conta.</summary>
     [HttpPost("login")]
+    [EnableRateLimiting(LimiteDeTentativas.Politica)]
     [ProducesResponseType<RespostaDeLogin>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Entrar(PedidoDeLogin pedido)
     {
@@ -58,6 +62,30 @@ public class AuthController(UserManager<Usuario> usuarios, EmissorDeToken emisso
                 statusCode: StatusCodes.Status401Unauthorized,
                 title: TitulosDeErro.Para(StatusCodes.Status401Unauthorized),
                 detail: MensagemDeLoginInvalido);
+        }
+
+        var (token, expiraEm) = emissor.Emitir(usuario);
+        return Ok(new RespostaDeLogin(token, expiraEm, Resposta(usuario)));
+    }
+
+    /// <summary>
+    /// Entra na conta de exemplo do papel pedido, sem senha (modo demonstração). Passa pelo mesmo emissor de token do
+    /// login: a demonstração usa as regras e as permissões de uma conta real, e não um sistema paralelo.
+    /// </summary>
+    [HttpPost("demo")]
+    [SomenteNoModoDemonstracao]
+    [EnableRateLimiting(LimiteDeTentativas.Politica)]
+    [ProducesResponseType<RespostaDeLogin>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> EntrarNaDemonstracao(PedidoDeDemonstracao pedido)
+    {
+        var usuario = await usuarios.FindByEmailAsync(DadosDeExemplo.EmailDaContaDe(pedido.Papel!.Value));
+        if (usuario is null)
+        {
+            // A subida cria as três contas; só falta se alguém as apagou à mão no meio da execução.
+            return Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: TitulosDeErro.Para(StatusCodes.Status404NotFound),
+                detail: "A conta de demonstração não existe.");
         }
 
         var (token, expiraEm) = emissor.Emitir(usuario);

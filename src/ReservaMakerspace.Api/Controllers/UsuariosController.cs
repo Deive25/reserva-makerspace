@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ReservaMakerspace.Api.Autenticacao;
 using ReservaMakerspace.Api.Dados;
+using ReservaMakerspace.Api.Demonstracao;
 using ReservaMakerspace.Api.Erros;
 using ReservaMakerspace.Contratos.Contas;
 using ReservaMakerspace.Dominio;
@@ -11,7 +12,7 @@ namespace ReservaMakerspace.Api.Controllers;
 
 [ApiController]
 [Route("usuarios")]
-public class UsuariosController(MakerspaceDbContext banco) : ControllerBase
+public class UsuariosController(MakerspaceDbContext banco, ModoDemonstracao demonstracao) : ControllerBase
 {
     // A Equipe lê a lista (1.9, decisão 1: precisa achar a pessoa para registrar um treinamento); só a Coordenação muda papéis.
     [HttpGet]
@@ -46,6 +47,16 @@ public class UsuariosController(MakerspaceDbContext banco) : ControllerBase
                 statusCode: StatusCodes.Status404NotFound,
                 title: TitulosDeErro.Para(StatusCodes.Status404NotFound),
                 detail: "Usuário não encontrado.");
+        }
+
+        // No modo demonstração as três contas de exemplo mantêm o papel: sem a trava, a Carla poderia rebaixar o Beto e a
+        // Equipe sumiria para os outros visitantes até a API dormir (plano do 1.11, decisão 6).
+        if (demonstracao.Ativo && DadosDeExemplo.EhContaDeExemplo(usuario.Email))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status422UnprocessableEntity,
+                title: TitulosDeErro.Para(StatusCodes.Status422UnprocessableEntity),
+                detail: "As contas de demonstração não mudam de papel.");
         }
 
         if (usuario.Papel == Papel.Coordenacao && novoPapel != Papel.Coordenacao && coordenacoes.Count <= 1)

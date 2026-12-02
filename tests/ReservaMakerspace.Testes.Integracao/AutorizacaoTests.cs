@@ -321,8 +321,10 @@ public class AutorizacaoTests(FabricaDaApi fabrica)
         Assert.Contains("/auth/cadastro", anonimas);
         Assert.Contains("/auth/login", anonimas);
         Assert.Contains("/saude", anonimas);
+        Assert.Contains("/saude/vivo", anonimas);
+        Assert.Contains("/auth/demo", anonimas);
         Assert.All(anonimas, rota => Assert.True(
-            rota is "/auth/cadastro" or "/auth/login" or "/saude"
+            rota is "/auth/cadastro" or "/auth/login" or "/auth/demo" or "/saude" or "/saude/vivo"
                 || rota.StartsWith("/openapi", StringComparison.Ordinal)
                 || rota.StartsWith("/scalar", StringComparison.Ordinal),
             $"Rota anônima inesperada: {rota}"));

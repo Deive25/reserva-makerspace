@@ -1,0 +1,31 @@
+@using ReservaMakerspace.Web.Servidor
+@implements IDisposable
+@inject ServicoDoServidor Servidor
+
+@* A faixa de "servidor acordando" (plano do 1.11, decisão 14): fica nos dois layouts. Aparece 3 s depois de abrir o app,
+   se a API ainda não respondeu; some quando ela responde; depois de 3 min, pede para recarregar. *@
+@if (Servidor.Situacao == SituacaoDoServidor.Acordando)
+{
+    <div class="faixa-servidor" role="status">
+        Acordando o servidor gratuito… pode levar até 2 minutos (@Servidor.SegundosDeEspera s)
+    </div>
+}
+else if (Servidor.Situacao == SituacaoDoServidor.SemResposta)
+{
+    <div class="faixa-servidor faixa-erro" role="alert">
+        O servidor não respondeu. <a href=".">Recarregue a página</a> para tentar de novo.
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Servidor.Mudou += Atualizar;
+        Servidor.Iniciar();
+    }
+
+    // O serviço avisa de fora do ciclo do componente (um temporizador): volta à fila do componente antes de redesenhar.
+    private void Atualizar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Servidor.Mudou -= Atualizar;
+}

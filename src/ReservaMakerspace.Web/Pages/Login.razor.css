@@ -136,3 +136,39 @@
         padding: 1.5rem 1.25rem;
     }
 }
+
+/* O bloco "Demonstração, sem senha": só no site publicado (plano do 1.11, decisão 13). */
+.demo {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--linha);
+}
+
+.demo h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+}
+
+.demo-botoes {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.demo .botao {
+    width: 100%;
+    justify-content: center;
+    margin-top: 0;
+}
+
+.demo-aguardando {
+    margin: 0.75rem 0 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--desligado-texto);
+}
+
+.demo-aviso {
+    margin: 0.75rem 0 0;
+    font-size: 0.85rem;
+    color: var(--texto2);
+}

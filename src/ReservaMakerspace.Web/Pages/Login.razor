@@ -1,8 +1,12 @@
 @page "/login"
 @using ReservaMakerspace.Contratos.Contas
+@using ReservaMakerspace.Web.Servidor
+@implements IDisposable
 @inject HttpClient Http
 @inject ServicoDeSessao Sessao
 @inject NavigationManager Navegacao
+@inject IConfiguration Configuracao
+@inject ServicoDoServidor Servidor
 
 @layout LayoutDoLogin
 
@@ -57,13 +61,45 @@
                     <p class="alerta alerta-erro" role="alert">@_erro</p>
                 }
 
-                <button type="submit" class="botao" disabled="@_enviando">@(_enviando ? "Entrando…" : "Entrar")</button>
+                @* Enquanto o servidor gratuito acorda, nada de entrar: o pedido só falharia (plano do 1.11, decisão 14). *@
+                <button type="submit" class="botao" disabled="@(_enviando || !Servidor.Pronto)">@RotuloDoEntrar</button>
             </EditForm>
+
+            @if (DemoAtiva)
+            {
+                @* Entrar sem senha, em uma das três contas de exemplo (plano do 1.11, decisão 13). Só aparece no site publicado. *@
+                <section class="demo" aria-labelledby="demo-titulo">
+                    <h2 id="demo-titulo">Demonstração, sem senha</h2>
+                    <div class="demo-botoes">
+                        @foreach (var conta in ContasDeDemonstracao)
+                        {
+                            <button type="button" class="botao botao-secundario" disabled="@(_enviando || !Servidor.Pronto)"
+                                    @onclick="() => EntrarNaDemonstracaoAsync(conta.Papel)">
+                                @conta.Rotulo
+                            </button>
+                        }
+                    </div>
+                    @if (!Servidor.Pronto)
+                    {
+                        <p class="demo-aguardando" role="status">Aguardando o servidor</p>
+                    }
+                    <p class="demo-aviso">Os dados da demonstração voltam ao início quando o servidor dorme (15 min sem uso).</p>
+                </section>
+            }
         </div>
     </section>
 </div>
 
 @code {
+    private sealed record ContaDeDemonstracao(Papel Papel, string Rotulo);
+
+    private static readonly ContaDeDemonstracao[] ContasDeDemonstracao =
+    [
+        new(Papel.Usuario, "Ana · Usuário"),
+        new(Papel.Equipe, "Beto · Equipe"),
+        new(Papel.Coordenacao, "Carla · Coordenação"),
+    ];
+
     private readonly PedidoDeLogin _pedido = new();
     private string? _erro;
     private bool _enviando;
@@ -72,17 +108,45 @@
     [SupplyParameterFromQuery(Name = "motivo")]
     public string? Motivo { get; set; }
 
-    private async Task EntrarAsync()
+    // Só o site publicado liga (wwwroot/appsettings.Production.json); no desenvolvimento o bloco não aparece.
+    private bool DemoAtiva => Configuracao.GetValue("Demo:Ativa", false);
+
+    private string RotuloDoEntrar => !Servidor.Pronto ? "Aguardando o servidor" : _enviando ? "Entrando…" : "Entrar";
+
+    protected override void OnInitialized() => Servidor.Mudou += Atualizar;
+
+    // O serviço avisa de fora do ciclo do componente (um temporizador): volta à fila do componente antes de redesenhar.
+    private void Atualizar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Servidor.Mudou -= Atualizar;
+
+    private Task EntrarAsync() => EnviarAsync(
+        () => Http.PostAsJsonAsync(ManipuladorDaSessao.RotaDoLogin, _pedido, OpcoesDeJson.Padrao),
+        quandoNaoAutorizado: "E-mail ou senha incorretos.");
+
+    private Task EntrarNaDemonstracaoAsync(Papel papel) => EnviarAsync(
+        () => Http.PostAsJsonAsync(ManipuladorDaSessao.RotaDaDemonstracao, new PedidoDeDemonstracao { Papel = papel }, OpcoesDeJson.Padrao),
+        quandoNaoAutorizado: "Não foi possível entrar na demonstração. Tente de novo.");
+
+    // O login e a demonstração terminam igual: guardam a sessão (a mesma RespostaDeLogin) e abrem o painel.
+    private async Task EnviarAsync(Func<Task<HttpResponseMessage>> enviar, string quandoNaoAutorizado)
     {
         _erro = null;
         _enviando = true;
         try
         {
-            var resposta = await Http.PostAsJsonAsync(ManipuladorDaSessao.RotaDoLogin, _pedido, OpcoesDeJson.Padrao);
+            var resposta = await enviar();
             if (resposta.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
-                // A mesma mensagem para e-mail inexistente e senha errada: não revela quais e-mails têm conta.
-                _erro = "E-mail ou senha incorretos.";
+                // No login, a mesma mensagem para e-mail inexistente e senha errada: não revela quais e-mails têm conta.
+                _erro = quandoNaoAutorizado;
+                return;
+            }
+
+            if (resposta.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            {
+                // O limite de tentativas da API (plano do 1.11, decisão 7).
+                _erro = "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.";
                 return;
             }
 

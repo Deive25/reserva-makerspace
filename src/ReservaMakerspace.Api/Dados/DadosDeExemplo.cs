@@ -35,15 +35,27 @@ public static class DadosDeExemplo
         new("Carla Coordenadora", EmailDaCarla, Papel.Coordenacao),
     ];
 
+    /// <summary>O e-mail da conta de exemplo de cada papel: as que o <c>POST /auth/demo</c> usa.</summary>
+    public static string EmailDaContaDe(Papel papel) => Pessoas.Single(p => p.Papel == papel).Email;
+
+    /// <summary>Se o e-mail é de uma das três contas de exemplo (a trava do papel no modo demonstração).</summary>
+    public static bool EhContaDeExemplo(string? email) =>
+        Pessoas.Any(p => string.Equals(p.Email, email, StringComparison.OrdinalIgnoreCase));
+
+    /// <param name="semSenha">
+    /// Modo demonstração: as três pessoas são criadas sem senha, e só se entra nelas pelo <c>POST /auth/demo</c>.
+    /// Assim a produção não guarda a <c>DadosDeExemplo:Senha</c> e a subida poupa três <i>hashes</i> de senha.
+    /// </param>
     public static async Task AplicarAsync(
         MakerspaceDbContext banco,
         UserManager<Usuario> usuarios,
         IConfiguration configuracao,
         TimeProvider relogio,
-        ILogger logger)
+        ILogger logger,
+        bool semSenha = false)
     {
         await CriarTiposEMaquinasAsync(banco, logger);
-        await CriarPessoasAsync(usuarios, configuracao["DadosDeExemplo:Senha"], logger);
+        await CriarPessoasAsync(usuarios, configuracao["DadosDeExemplo:Senha"], semSenha, logger);
         await CriarTreinamentosAsync(banco, relogio, logger);
         await CriarReservasAsync(banco, relogio, logger);
     }
@@ -180,6 +192,9 @@ public static class DadosDeExemplo
         new(EmailDoBeto, "Cortadora a laser", 1, 14, 18, FinalidadeDaReserva.DemandaDoParque, 0,
             Solicitante: "Prof. Daniel (TCC de Engenharia)"),
         new(EmailDoBeto, "Impressora de resina", 3, 8, 16, FinalidadeDaReserva.DemandaDoParque, 0),
+        // Hoje, o dia todo: o quadro "Hoje no parque" do painel nunca fica vazio na visita à demonstração (1.11, decisão 17).
+        // Criada ontem, porque as 8h de hoje já podem ter passado quando a API sobe.
+        new(EmailDoBeto, "Impressora FDM 2", 0, 8, 20, FinalidadeDaReserva.DemandaDoParque, 1),
         new(EmailDaCarla, "Cortadora a laser", 2, 10, 11, FinalidadeDaReserva.ProjetoPessoal, 0),
     ];
 
@@ -251,9 +266,9 @@ public static class DadosDeExemplo
     }
 
     // Cada pessoa pelo e-mail: um papel ou uma senha que mudaram depois continuam como estão.
-    private static async Task CriarPessoasAsync(UserManager<Usuario> usuarios, string? senha, ILogger logger)
+    private static async Task CriarPessoasAsync(UserManager<Usuario> usuarios, string? senha, bool semSenha, ILogger logger)
     {
-        if (string.IsNullOrEmpty(senha))
+        if (!semSenha && string.IsNullOrEmpty(senha))
         {
             logger.LogWarning(
                 "DadosDeExemplo__Senha não foi definida: os tipos e as máquinas de exemplo entram, mas as pessoas de exemplo não.");
@@ -274,7 +289,9 @@ public static class DadosDeExemplo
                 Nome = pessoa.Nome,
                 Papel = pessoa.Papel,
             };
-            var resultado = await usuarios.CreateAsync(usuario, senha);
+            var resultado = semSenha
+                ? await usuarios.CreateAsync(usuario)
+                : await usuarios.CreateAsync(usuario, senha!);
             if (!resultado.Succeeded)
             {
                 var motivos = string.Join(" ", resultado.Errors.Select(e => e.Description));

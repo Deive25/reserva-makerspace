@@ -1,0 +1,15 @@
+# Cabeçalhos de segurança do Cloudflare Pages (plano do 1.11, decisão 15).
+#
+# O marcador do hash (HASH_DO_IMPORTMAP entre dois sublinhados de cada lado, logo abaixo) é trocado, depois do dotnet publish, pelo hash do <script type="importmap"> do
+# index.html publicado (scripts/hash-do-importmap.sh): o importmap é gerado na publicação com os nomes dos arquivos, e o
+# hash muda a cada publicação. Por isso o script-src não usa 'unsafe-inline'.
+#
+# 'wasm-unsafe-eval' é o que o navegador exige para compilar o WebAssembly do Blazor.
+# O style-src aceita 'unsafe-inline' porque o Blazor aplica atributos style pelo DOM; estilo injetado é bem menos
+# perigoso que script.
+# O connect-src libera só a própria origem e a API (o endereço do Render, o mesmo de wwwroot/appsettings.Production.json).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-__HASH_DO_IMPORTMAP__'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://reserva-makerspace-api.onrender.com; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
