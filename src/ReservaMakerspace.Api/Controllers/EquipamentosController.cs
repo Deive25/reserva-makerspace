@@ -69,7 +69,7 @@ public class EquipamentosController(MakerspaceDbContext banco, TimeProvider relo
             return ValidationProblem(ModelState);
         }
 
-        return Ok(await banco.MaquinasLivresAsync(tipoId!.Value, inicio!.Value, fim!.Value));
+        return Ok(await banco.MaquinasLivresAsync(tipoId!.Value, inicio!.Value, fim!.Value, User.PapelDoUsuario()));
     }
 
     /// <summary>

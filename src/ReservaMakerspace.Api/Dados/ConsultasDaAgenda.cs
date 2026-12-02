@@ -88,6 +88,10 @@ public static class ConsultasDaAgenda
     /// A consulta única de "máquinas livres" (plano do 1.6, decisão 4): as máquinas ativas do tipo sem reserva ativa nem
     /// manutenção ativa que cruze <c>[inicio, fim)</c>, em ordem de nome (plano do 1.7, decisão 9: uma máquina em
     /// manutenção não é "outra máquina livre"). A disponibilidade, a lista dos 409 e a trava 2 da desmarcação usam esta. Não trava nada: quem precisa de uma leitura estável decide isso por fora.
+    /// A máquina fora da janela, ou com papel mínimo acima do de <paramref name="papelDeQuemPede"/>, também não é livre
+    /// (plano do 1.12, decisão 6). O SQL filtra o que é de banco; o papel e a janela entram em memória, sobre as poucas
+    /// máquinas do tipo que sobraram, com os mesmos métodos do domínio que o <c>Reserva.Criar</c> usa: a regra da janela
+    /// não é repetida em SQL.
     /// <paramref name="exceto"/> deixa de fora a máquina que o pedido de reserva quer: ela tem conflito, e por isso já
     /// ficaria de fora sozinha, a não ser que a reserva em conflito seja cancelada no meio do pedido (pelo dono ou pela
     /// revogação, que não travam a máquina). Sem este filtro, a trava 2 recusaria uma desmarcação por "outra" máquina
@@ -98,6 +102,7 @@ public static class ConsultasDaAgenda
         Guid tipoId,
         DateTimeOffset inicio,
         DateTimeOffset fim,
+        Papel papelDeQuemPede,
         Guid? exceto = null)
     {
         var candidatas = await banco.Equipamentos.AsNoTracking().Include(e => e.Tipo)
@@ -118,6 +123,7 @@ public static class ConsultasDaAgenda
             .ToListAsync();
 
         return candidatas
+            .Where(e => e.AceitaReservaDe(papelDeQuemPede) && e.AceitaOHorario(inicio, fim))
             .Select(e => e.Resposta())
             .ToList();
     }
