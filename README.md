@@ -4,7 +4,7 @@ Em parques tecnológicos como o Itec Park, onde trabalhei como bolsista, a corta
 
 Este projeto é uma API de reservas com regras claras e testadas (.NET 10, ASP.NET Core, EF Core e PostgreSQL), com uma interface em Blazor WebAssembly para quem reserva (login, agenda semanal, reservar e cancelar) e para a Equipe e a Coordenação do parque.
 
-**Demonstração:** <https://reserva-makerspace.pages.dev>. Na tela de entrada, um clique entra como Ana (Usuário), Beto (Equipe) ou Carla (Coordenação), sem senha. A API fica num plano gratuito que dorme depois de 15 minutos sem uso: a primeira visita pode esperar de 1 a 2 minutos, com o aviso "Acordando o servidor". Os dados voltam ao início cada vez que o servidor acorda.
+**Demonstração:** <https://reserva-makerspace.pages.dev>. Na tela de entrada, um clique entra como Ana (Usuário), Beto (Equipe) ou Carla (Coordenação), sem senha. A API fica num plano gratuito que dorme depois de 15 minutos sem uso: a primeira visita espera uns 30 segundos, com o aviso "Acordando o servidor". Os dados voltam ao início cada vez que o servidor acorda.
 
 ## Estado
 
@@ -213,7 +213,7 @@ flowchart LR
   - `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, para o limite de tentativas ver o IP do visitante, e não o do proxy;
   - `PORT=8080`.
 - **O Web em produção:** a URL da API e `Demo:Ativa` vêm de `wwwroot/appsettings.Production.json`, que o `dotnet publish` usa por padrão.
-- **Subida a frio:** medida no Docker a 0,1 CPU e 512 MB, a API respondeu em 31 s com o esquema pronto e em 45 s no primeiro deploy (ADR 0012). O Render ainda soma cerca de 1 minuto para acordar o serviço.
+- **Subida a frio:** medida no Docker a 0,1 CPU e 512 MB, a API respondeu em 31 s com o esquema pronto e em 45 s no primeiro deploy (ADR 0012). Em produção, do primeiro pedido com a API dormindo até a resposta, foram 27,8 s e 28,5 s em duas medições.
 
 ## Arquitetura
 
@@ -302,7 +302,7 @@ flowchart LR
 - **Por que uma chave só para as quatro coisas do modo demonstração?** Para elas nunca ficarem ligadas pela metade, como a rota de demonstração num banco que nunca é limpo. A chave nasce falsa, e um teste confere que, sem ela, a subida não apaga nada, porque ligada num banco de verdade ela o apagaria.
 - **Como o limite de tentativas enxerga o IP do visitante atrás do proxy do Render?** Com a variável `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, que liga o tratamento do `X-Forwarded-For` que o ASP.NET Core já tem. Ele usa só a última entrada do cabeçalho, a que o proxy do Render acrescenta, e um valor falsificado pelo visitante fica à esquerda, ignorado. No Compose ela fica desligada, porque lá não há proxy, e confiar no cabeçalho deixaria qualquer um escapar do limite. O 429 grava o IP no log, para conferir isso uma vez em produção.
 - **Como a CSP funciona com o Blazor sem liberar script em linha?** O Blazor precisa de `'wasm-unsafe-eval'` para compilar o WebAssembly, e o `index.html` tem um único script em linha, o `importmap`, gerado na publicação com os nomes dos arquivos. Um script calcula o *hash* dele depois do `dotnet publish` e o grava no `_headers` do Pages. Antes, troca CRLF por LF, como o navegador faz ao ler o HTML: sem isso, o arquivo gerado no Windows daria um *hash* que o navegador recusaria (ver o ADR 0012).
-- **A API .NET sobe a tempo com 0,1 CPU?** Medi antes de otimizar: com o Docker limitado a 0,1 CPU e 512 MB, ela respondeu em 31 s com o esquema pronto, usando uns 67 MB de memória. Como ficou abaixo da meta de 60 s, o ReadyToRun não entrou. Enquanto ela acorda, o Web mostra uma faixa com um contador e tenta de novo a cada 5 s.
+- **A API .NET sobe a tempo com 0,1 CPU?** Medi antes de otimizar: com o Docker limitado a 0,1 CPU e 512 MB, ela respondeu em 31 s com o esquema pronto, usando uns 67 MB de memória. Como ficou abaixo da meta de 60 s, o ReadyToRun não entrou. No Render, o arranque a frio inteiro ficou em uns 28 s. Enquanto ela acorda, o Web mostra uma faixa com um contador e tenta de novo a cada 5 s.
 
 ## Próximos passos
 

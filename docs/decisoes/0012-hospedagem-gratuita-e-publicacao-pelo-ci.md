@@ -19,7 +19,7 @@ Três perguntas apareceram:
 - **Banco:** fica num projeto próprio do Neon, em AWS us-east-1, no PostgreSQL **17** (o padrão do Neon passou a ser o 18, e os testes rodam no 17), com a extensão `btree_gist` que a restrição das reservas usa. A conexão usa o endereço direto (as migrações na subida precisam de uma sessão comum), com `SSL Mode=Require` e a senha em `PGPASSWORD`.
 - **Blazor:** sai do `dotnet publish` como arquivos estáticos e vai para o Pages. Sem `404.html` na raiz, o Pages devolve o `index.html` nas rotas do Blazor.
 
-**Medir antes de otimizar.** Com `docker run --cpus=0.1 --memory=512m`, contra um PostgreSQL descartável e com o modo demonstração ligado (ADR 0013), a API respondeu em `/saude/vivo` em **31 s** com o esquema já criado, que é o caso de acordar, e em **45 s** no primeiro deploy, usando uns 67 MB de memória. Como ficou abaixo da meta de 60 s (o Render ainda soma ~1 min), o ReadyToRun não entrou.
+**Medir antes de otimizar.** Com `docker run --cpus=0.1 --memory=512m`, contra um PostgreSQL descartável e com o modo demonstração ligado (ADR 0013), a API respondeu em `/saude/vivo` em **31 s** com o esquema já criado, que é o caso de acordar, e em **45 s** no primeiro deploy, usando uns 67 MB de memória. Como ficou abaixo da meta de 60 s (o Render ainda soma ~1 min), o ReadyToRun não entrou. Em produção, do primeiro pedido com a API dormindo até a resposta, foram 27,8 s e 28,5 s em duas medições. A conferência foi feita pelos ids UUIDv7 dos dados de exemplo, que mostraram que a subida veio do próprio pedido.
 
 **O aviso de servidor acordando.**
 - A rota `/saude/vivo` responde 200 sem consultar o banco. O *health check* do Render e o Web a usam sem acordar o Neon à toa. O `/saude` continua consultando o banco.
@@ -50,7 +50,7 @@ Os segredos (`RENDER_DEPLOY_HOOK`, `CLOUDFLARE_API_TOKEN` só com Pages:Edit e `
 - **Publicar à mão:** menos configuração agora, mas a publicação pode esquecer um passo ou sair de uma branch errada.
 
 ## Consequências
-- O visitante que chega com a API dormindo espera de 1 a 2 minutos, avisado pela faixa. Depois disso, as páginas respondem na hora.
+- O visitante que chega com a API dormindo espera uns 30 s (28 s nas medições em produção), avisado pela faixa. Depois disso, as páginas respondem na hora.
 - **Pior:** as 750 h do Render são somadas com a API do J1. As duas dormem quando ninguém usa, mas, se as horas ou a banda acabarem, as duas param até o mês seguinte.
 - **Pior:** o Render compila a imagem depois do *hook* e leva alguns minutos. Nesse meio-tempo, o front novo pode falar com a API antiga, o que não quebra nada enquanto as mudanças forem compatíveis.
 - **Pior:** o "Entrar" também espera o `/saude/vivo` no desenvolvimento; com a API parada, o login não habilita.
