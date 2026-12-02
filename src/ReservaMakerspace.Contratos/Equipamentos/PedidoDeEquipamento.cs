@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using ReservaMakerspace.Dominio;
 
 namespace ReservaMakerspace.Contratos.Equipamentos;
@@ -21,9 +22,13 @@ public class PedidoDeEquipamento
     public bool? Ativo { get; set; }
 
     /// <summary>O menor papel que reserva a máquina: Usuario (todos), Equipe (Equipe e Coordenação) ou Coordenacao.</summary>
+    // Sem valor, o campo nem vai no JSON (WhenWritingNull): o cliente que ainda não o preenche manda o mesmo corpo de antes
+    // e a API responde o 400 do campo que falta. Só afeta a escrita; a API lê o corpo do mesmo jeito.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [Required(ErrorMessage = "Informe quem pode reservar.")]
     public Papel? PapelMinimo { get; set; }
 
     /// <summary>Quando a máquina aceita reserva. <c>null</c>: sempre, 24 h.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PedidoDeJanela? Janela { get; set; }
 }
