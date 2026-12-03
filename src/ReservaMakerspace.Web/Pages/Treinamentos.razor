@@ -49,7 +49,7 @@ else
                     <label for="tipo">Tipo de equipamento</label>
                     <InputSelect id="tipo" @bind-Value="_modelo.TipoId">
                         <option value="">Escolha o tipo</option>
-                        @foreach (var tipo in _tipos)
+                        @foreach (var tipo in _tipos.Where(t => t.ExigeTreinamento))
                         {
                             <option value="@tipo.Id">@tipo.Nome</option>
                         }

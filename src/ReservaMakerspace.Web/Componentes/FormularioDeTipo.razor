@@ -39,6 +39,12 @@
             @Erro("duracaoMaximaPessoalMinutos")
         </fieldset>
 
+        <div class="campo opcao">
+            <input id="tipo-exige-treinamento" type="checkbox" checked="@_modelo.ExigeTreinamento" @onchange="AoMudarExigeTreinamento" />
+            <label for="tipo-exige-treinamento">Exige treinamento</label>
+        </div>
+        @Erro("exigeTreinamento")
+
         <p class="aviso">A duração nova não muda as reservas já feitas.</p>
 
         @foreach (var erro in ErrosSemCampo())
@@ -79,9 +85,12 @@
         [Required(ErrorMessage = "Informe a duração máxima.")]
         [Range(15, 10_080, ErrorMessage = "A duração máxima precisa ficar entre 15 minutos e 7 dias.")]
         public int? DuracaoMaximaPessoalMinutos => Horas is null && Minutos is null ? null : (Horas ?? 0) * 60 + (Minutos ?? 0);
+
+        /// <summary>Um tipo novo exige treinamento (o padrão da API); desmarcar faz do tipo um "item", como a estação de solda.</summary>
+        public bool ExigeTreinamento { get; set; } = true;
     }
 
-    private static readonly string[] CamposDoFormulario = ["nome", "duracaoMaximaPessoalMinutos"];
+    private static readonly string[] CamposDoFormulario = ["nome", "duracaoMaximaPessoalMinutos", "exigeTreinamento"];
 
     private readonly ModeloDoTipo _modelo = new();
     private ProblemaDaApi? _problema;
@@ -106,8 +115,11 @@
             _modelo.Nome = atual.Nome;
             _modelo.Horas = atual.DuracaoMaximaPessoalMinutos / 60;
             _modelo.Minutos = atual.DuracaoMaximaPessoalMinutos % 60;
+            _modelo.ExigeTreinamento = atual.ExigeTreinamento;
         }
     }
+
+    private void AoMudarExigeTreinamento(ChangeEventArgs evento) => _modelo.ExigeTreinamento = evento.Value is true;
 
     /// <summary>O 400 e o 409 têm lugar no formulário; o resto (404, 403, 500) vira um alerta.</summary>
     private bool MostrarAlerta =>
@@ -117,23 +129,18 @@
 
     private RenderFragment? Erro(string campo) => builder =>
     {
-        if (_problema is { Status: HttpStatusCode.BadRequest } p && p.Erros.TryGetValue(campo, out var mensagens))
+        // O 400 chega com a chave "exigeTreinamento" ou, quando o JSON recusa o valor, "$.exigeTreinamento".
+        foreach (var mensagem in _problema?.ErrosDoCampo(campo) ?? [])
         {
-            foreach (var mensagem in mensagens)
-            {
-                builder.OpenElement(0, "p");
-                builder.AddAttribute(1, "class", "validation-message");
-                builder.AddContent(2, mensagem);
-                builder.CloseElement();
-            }
+            builder.OpenElement(0, "p");
+            builder.AddAttribute(1, "class", "validation-message");
+            builder.AddContent(2, mensagem);
+            builder.CloseElement();
         }
     };
 
     /// <summary>Os erros do 400 de um campo que o formulário não mostra.</summary>
-    private IEnumerable<string> ErrosSemCampo() =>
-        _problema is { Status: HttpStatusCode.BadRequest } p
-            ? p.Erros.Where(e => !CamposDoFormulario.Contains(e.Key, StringComparer.OrdinalIgnoreCase)).SelectMany(e => e.Value)
-            : [];
+    private IEnumerable<string> ErrosSemCampo() => _problema?.ErrosForaDe(CamposDoFormulario) ?? [];
 
     private async Task EnviarAsync()
     {
@@ -149,7 +156,12 @@
         try
         {
             var nome = _modelo.Nome.Trim();
-            var corpo = new PedidoDeTipoDeEquipamento { Nome = nome, DuracaoMaximaPessoalMinutos = _modelo.DuracaoMaximaPessoalMinutos };
+            var corpo = new PedidoDeTipoDeEquipamento
+            {
+                Nome = nome,
+                DuracaoMaximaPessoalMinutos = _modelo.DuracaoMaximaPessoalMinutos,
+                ExigeTreinamento = _modelo.ExigeTreinamento,
+            };
             using var resposta = Tipo is { } atual
                 ? await Http.PutAsJsonAsync($"tipos-de-equipamento/{atual.Id}", corpo, OpcoesDeJson.Padrao)
                 : await Http.PostAsJsonAsync("tipos-de-equipamento", corpo, OpcoesDeJson.Padrao);

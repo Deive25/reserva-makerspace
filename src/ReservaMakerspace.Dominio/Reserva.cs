@@ -47,8 +47,9 @@ public class Reserva
     public string? MotivoDoCancelamento { get; private set; }
 
     /// <summary>
-    /// Confere as regras 1, 2, 3, 5, 6 e 7 da §4.2 com o que a API leu do banco sob as travas. Primeiro o papel
-    /// (<see cref="MotivoDaRecusa.SemPermissao"/>), depois as regras na ordem da spec
+    /// Confere as regras 1, 2, 3, 5, 6 e 7 da §4.2, o papel mínimo e a janela da máquina com o que a API leu do banco sob as
+    /// travas. Primeiro os papéis (<see cref="MotivoDaRecusa.SemPermissao"/>: a regra 7 e o papel mínimo), depois as regras
+    /// na ordem da spec, com a janela entre a regra 2 e a regra 3 (plano do 1.12, decisão 5)
     /// (<see cref="MotivoDaRecusa.RegraDeNegocio"/>). Um intervalo ou um texto inválido é <see cref="ArgumentException"/>
     /// (a API o devolve como 400 antes de chegar aqui).
     /// </summary>
@@ -82,6 +83,17 @@ public class Reserva
             throw new ArgumentException("O solicitante só existe na demanda do parque.", nameof(solicitante));
         }
 
+        // Papel mínimo da máquina, logo depois da regra 7: o Usuário que pede uma demanda numa máquina da Equipe recebe a
+        // mensagem da regra 7. Vale para as duas finalidades (plano do 1.12, decisão 2).
+        if (!maquina.AceitaReservaDe(papelDoOperador))
+        {
+            throw new ReservaRecusadaException(
+                MotivoDaRecusa.SemPermissao,
+                maquina.PapelMinimo == Papel.Coordenacao
+                    ? $"{maquina.Nome}: só a Coordenação reserva."
+                    : $"{maquina.Nome}: só a Equipe e a Coordenação reservam.");
+        }
+
         // Regra 1.
         if (inicio < agora)
         {
@@ -94,9 +106,15 @@ public class Reserva
             throw Regra($"A máquina {maquina.Nome} está inativa.");
         }
 
+        // A janela de disponibilidade da máquina, para todos e para as duas finalidades (plano do 1.12, decisão 3).
+        if (!maquina.AceitaOHorario(inicio, fim))
+        {
+            throw Regra($"{maquina.Nome} só aceita reservas {maquina.Janela!.Descrever()}.");
+        }
+
         // Regra 3: vale até o fim da reserva, e não só no dia em que se reserva. A validade é semiaberta,
-        // como a reserva: acabar exatamente no ValidoAte é aceito.
-        if (treinadoAte is null || treinadoAte < fim)
+        // como a reserva: acabar exatamente no ValidoAte é aceito. Só vale quando o tipo exige treinamento (1.12, decisão 1).
+        if (maquina.Tipo.ExigeTreinamento && (treinadoAte is null || treinadoAte < fim))
         {
             throw Regra($"Sem treinamento válido em {maquina.Tipo.Nome} até o fim da reserva.");
         }

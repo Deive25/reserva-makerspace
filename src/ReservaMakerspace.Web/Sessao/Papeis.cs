@@ -25,4 +25,18 @@ public static class Papeis
     /// <summary>Equipe ou Coordenação: a mesma regra do <see cref="Equipe"/>, para o código que decide em vez de proteger uma página.</summary>
     public static bool EhDaEquipe(ClaimsPrincipal pessoa) =>
         pessoa.IsInRole(nameof(Papel.Equipe)) || pessoa.IsInRole(nameof(Papel.Coordenacao));
+
+    /// <summary>Só a Coordenação: para o código que decide, como o <see cref="EhDaEquipe"/>.</summary>
+    public static bool EhDaCoordenacao(ClaimsPrincipal pessoa) => pessoa.IsInRole(nameof(Papel.Coordenacao));
+
+    /// <summary>
+    /// O papel mínimo de uma máquina, como a tela o escreve; <c>null</c> para <see cref="Papel.Usuario"/> (todos reservam, não há
+    /// restrição para mostrar). Os papéis são cumulativos, então "Equipe" inclui a Coordenação.
+    /// </summary>
+    public static string? RotuloDoMinimo(Papel minimo) => minimo switch
+    {
+        Papel.Equipe => "Equipe e Coordenação",
+        Papel.Coordenacao => "Só Coordenação",
+        _ => null,
+    };
 }

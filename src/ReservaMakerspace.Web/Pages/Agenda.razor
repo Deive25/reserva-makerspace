@@ -70,7 +70,7 @@ else
             }
         </div>
 
-        <FormularioDeReserva @ref="_formulario" Maquina="_maquina" EhEquipe="_ehEquipe"
+        <FormularioDeReserva @ref="_formulario" Maquina="_maquina" Tipo="TipoDaMaquina" EhEquipe="_ehEquipe" EhCoordenacao="_ehCoordenacao"
                              AoReservar="AoReservarAsync" AoFicarDesatualizada="RecarregarAgendaAsync" />
     </div>
 }
@@ -90,8 +90,11 @@ else
     private string? _erroDaAgenda;
     private bool _carregando;
     private bool _ehEquipe;
+    private bool _ehCoordenacao;
     private int _versao;
     private FormularioDeReserva? _formulario;
+
+    private TipoDeEquipamentoResposta? TipoDaMaquina => _tipos.FirstOrDefault(t => t.Id == _maquina?.TipoId);
 
     /// <summary>A máquina da URL (<c>/agenda?maquina=...</c>). Sem ela, abre a primeira ativa.</summary>
     [SupplyParameterFromQuery(Name = "maquina")]
@@ -105,6 +108,7 @@ else
     {
         var estado = await Autenticacao.GetAuthenticationStateAsync();
         _ehEquipe = Papeis.EhDaEquipe(estado.User);
+        _ehCoordenacao = Papeis.EhDaCoordenacao(estado.User);
     }
 
     protected override async Task OnParametersSetAsync()

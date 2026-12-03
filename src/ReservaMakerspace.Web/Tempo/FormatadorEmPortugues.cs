@@ -1,4 +1,5 @@
 using System.Globalization;
+using ReservaMakerspace.Dominio;
 
 namespace ReservaMakerspace.Web.Tempo;
 
@@ -20,6 +21,8 @@ public static class FormatadorEmPortugues
         ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
     public static string DiaDaSemana(DateOnly dia) => DiasDaSemana[(int)dia.DayOfWeek];
+
+    public static string DiaDaSemana(DayOfWeek dia) => DiasDaSemana[(int)dia];
 
     /// <summary>A data do painel: "Terça, 1 de dezembro". Escrita à mão, sem a cultura do sistema.</summary>
     public static string DataPorExtenso(DateOnly dia) =>
@@ -83,6 +86,20 @@ public static class FormatadorEmPortugues
         var resto = minutos % 60;
         return resto == 0 ? $"{Numero(horas)} h" : $"{Numero(horas)} h {Dois(resto)}";
     }
+
+    // O texto dos dias e das horas da janela mora no domínio (JanelaDeDisponibilidade), para a tela e as mensagens da API
+    // dizerem a mesma coisa: aqui só se junta no formato curto da tela.
+
+    /// <summary>"8h" e "17h30": o horário de abrir ou fechar de uma janela, sem os zeros à esquerda.</summary>
+    public static string Hora(TimeOnly horario) => JanelaDeDisponibilidade.TextoDaHora(horario);
+
+    /// <summary>"seg–sex", "seg e ter", "seg, qua e sex" ou "todos os dias" (a regra é a do domínio).</summary>
+    public static string Dias(IEnumerable<DayOfWeek> dias) => JanelaDeDisponibilidade.TextoDosDias(dias);
+
+    /// <summary>"seg–sex, 8h–18h" ou "seg, qua e sex, 8h–17h".</summary>
+    public static string Janela(IEnumerable<DayOfWeek> dias, TimeOnly abreAs, TimeOnly fechaAs) =>
+        $"{Dias(dias)}, {Hora(abreAs)}–{Hora(fechaAs)}";
+
 
     private static string Numero(int valor) => valor.ToString(CultureInfo.InvariantCulture);
 

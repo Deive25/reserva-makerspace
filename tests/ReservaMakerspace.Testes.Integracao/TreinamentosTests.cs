@@ -21,7 +21,7 @@ public class TreinamentosTests(FabricaDaApi fabrica)
         using var coordenacao = fabrica.Contas.ClienteCom((await fabrica.Contas.CoordenacaoInicialAsync()).Token);
         var resposta = await coordenacao.PostAsJsonAsync(
             "/tipos-de-equipamento",
-            new { nome = $"Tipo {Guid.NewGuid():N}", duracaoMaximaPessoalMinutos = 120 },
+            new { nome = $"Tipo {Guid.NewGuid():N}", duracaoMaximaPessoalMinutos = 120, exigeTreinamento = true },
             TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
         return await Json.LerAsync<TipoDeEquipamentoResposta>(resposta);

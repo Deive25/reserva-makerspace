@@ -15,7 +15,7 @@ public class MenuPorPapelTests : ContextoDoWeb
 {
     private static readonly string[] DoUsuario = ["Início", "Agenda", "Minhas reservas"];
     private static readonly string[] DaEquipe = [.. DoUsuario, "Reservas", "Treinamentos", "Manutenções"];
-    private static readonly string[] DaCoordenacao = [.. DaEquipe, "Máquinas", "Pessoas"];
+    private static readonly string[] DaCoordenacao = [.. DaEquipe, "Máquinas e itens", "Pessoas"];
 
     private IRenderedComponent<MainLayout> AbrirLayout(Papel? papel)
     {

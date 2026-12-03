@@ -3,6 +3,7 @@ using System.Text.Json;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using ReservaMakerspace.Contratos.Contas;
+using ReservaMakerspace.Contratos.Equipamentos;
 using ReservaMakerspace.Contratos.Treinamentos;
 using ReservaMakerspace.Dominio;
 using ReservaMakerspace.Testes.Web.Apoio;
@@ -227,6 +228,21 @@ public class TreinamentosTests : ContextoDaAgenda
         Assert.Equal(TipoResina, Corpo(pedido).GetProperty("tipoId").GetGuid());
         Assert.Equal("Bearer token-de-teste", pedido.Autorizacao);
         tela.WaitForAssertion(() => Assert.Equal(2, Pedidos(HttpMethod.Get, "/treinamentos").Length));
+    }
+
+    [Fact]
+    public void O_registro_nao_oferece_o_tipo_que_nao_exige_treinamento()
+    {
+        // Um item (a estação de solda) dispensa o treinamento: registrar um seria inútil, e a API recusaria o pedido.
+        var tipoSemTreinamento = Guid.Parse("11111111-0000-0000-0000-000000000009");
+        CatalogoDeTipos.Add(new TipoDeEquipamentoResposta(tipoSemTreinamento, "Estação de solda", 240, false));
+        var tela = Abrir($"?pessoa={Ana.Id}");
+
+        tela.WaitForAssertion(() => Assert.Equal(3, tela.FindAll("#tipo option").Count));
+
+        var opcoes = tela.FindAll("#tipo option").Select(o => o.TextContent).ToList();
+        Assert.Equal(["Escolha o tipo", "Impressora FDM", "Impressora de resina"], opcoes);
+        Assert.DoesNotContain(tela.FindAll("#tipo option"), o => o.GetAttribute("value") == tipoSemTreinamento.ToString());
     }
 
     [Fact]

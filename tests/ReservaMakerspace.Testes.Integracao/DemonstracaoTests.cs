@@ -87,18 +87,18 @@ public class DemonstracaoTests(BancosDeTeste bancos) : IClassFixture<BancosDeTes
             Assert.Equal(HttpStatusCode.Created, reserva.StatusCode);
 
             Assert.Equal(4, await ContarAsync(connectionString, "SELECT count(*) FROM usuarios"));
-            Assert.Equal(9, await ContarAsync(connectionString, "SELECT count(*) FROM reservas"));
+            Assert.Equal(10, await ContarAsync(connectionString, "SELECT count(*) FROM reservas"));
             historico = await ContarAsync(connectionString, TotalDoHistorico);
         }
 
         await using var segunda = FabricaDemo(connectionString);
         using var outroCliente = segunda.CreateClient();
 
-        // Só os exemplos voltam: as 3 pessoas e as 8 reservas. O histórico das migrações segue intacto.
+        // Só os exemplos voltam: as 3 pessoas e as 9 reservas. O histórico das migrações segue intacto.
         Assert.Equal(3, await ContarAsync(connectionString, "SELECT count(*) FROM usuarios"));
-        Assert.Equal(8, await ContarAsync(connectionString, "SELECT count(*) FROM reservas"));
+        Assert.Equal(9, await ContarAsync(connectionString, "SELECT count(*) FROM reservas"));
         Assert.Equal(0, await ContarAsync(connectionString, "SELECT count(*) FROM usuarios WHERE email LIKE '%@teste.example'"));
-        Assert.Equal(4, await ContarAsync(connectionString, "SELECT count(*) FROM tipos_de_equipamento"));
+        Assert.Equal(5, await ContarAsync(connectionString, "SELECT count(*) FROM tipos_de_equipamento"));
         Assert.True(historico > 0);
         Assert.Equal(historico, await ContarAsync(connectionString, TotalDoHistorico));
     }
@@ -118,7 +118,7 @@ public class DemonstracaoTests(BancosDeTeste bancos) : IClassFixture<BancosDeTes
         using var outroCliente = segunda.CreateClient();
 
         Assert.Equal(1, await ContarAsync(connectionString, $"SELECT count(*) FROM usuarios WHERE email = '{email}'"));
-        Assert.Equal(8, await ContarAsync(connectionString, "SELECT count(*) FROM reservas"));
+        Assert.Equal(9, await ContarAsync(connectionString, "SELECT count(*) FROM reservas"));
     }
 
     [Fact]

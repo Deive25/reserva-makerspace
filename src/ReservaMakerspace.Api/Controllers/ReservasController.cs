@@ -125,7 +125,7 @@ public class ReservasController(MakerspaceDbContext banco, TimeProvider relogio)
         }
 
         var eu = QuemSou();
-        var papel = PapelDeQuemPede();
+        var papel = User.PapelDoUsuario();
 
         await using var transacao = await banco.Database.BeginTransactionAsync();
 
@@ -190,7 +190,8 @@ public class ReservasController(MakerspaceDbContext banco, TimeProvider relogio)
         if (conflitos.Count > 0 || manutencoes.Count > 0)
         {
             // Todo 409 de agenda traz as máquinas livres do tipo (decisão 4), com a mesma consulta da disponibilidade.
-            var livres = await banco.MaquinasLivresAsync(maquina.TipoId, reserva.Inicio, reserva.Fim, exceto: equipamentoId);
+            // Com o papel de quem pede: a máquina fora da janela ou acima do papel dele não é "outra máquina livre".
+            var livres = await banco.MaquinasLivresAsync(maquina.TipoId, reserva.Inicio, reserva.Fim, papel, exceto: equipamentoId);
             var visiveis = conflitos.Select(c => c.Visivel(eu, EhDaEquipe())).ToList();
             var haManutencao = manutencoes.Count > 0;
 
@@ -340,12 +341,6 @@ public class ReservasController(MakerspaceDbContext banco, TimeProvider relogio)
     private Guid QuemSou() => Guid.Parse(User.FindFirstValue("sub")!);
 
     private bool EhDaEquipe() => User.IsInRole(nameof(Papel.Equipe)) || User.IsInRole(nameof(Papel.Coordenacao));
-
-    // O papel vem do banco a cada pedido (AplicarPapelAtualAsync) e vira a claim "role".
-    private Papel PapelDeQuemPede() =>
-        User.IsInRole(nameof(Papel.Coordenacao)) ? Papel.Coordenacao
-        : User.IsInRole(nameof(Papel.Equipe)) ? Papel.Equipe
-        : Papel.Usuario;
 
     /// <summary>
     /// 409 de agenda. <paramref name="conflitos"/>, <paramref name="maquinasLivres"/> e <paramref name="manutencoes"/> são

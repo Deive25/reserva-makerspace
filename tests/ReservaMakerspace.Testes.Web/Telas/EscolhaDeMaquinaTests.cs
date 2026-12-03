@@ -17,17 +17,17 @@ public class EscolhaDeMaquinaTests : BunitContext
 
     private static readonly TipoDeEquipamentoResposta[] Tipos =
     [
-        new(TipoFdm, "Impressora FDM", 720),
-        new(TipoResina, "Impressora de resina", 480),
-        new(TipoSemMaquina, "Cortadora", 60),
+        new(TipoFdm, "Impressora FDM", 720, true),
+        new(TipoResina, "Impressora de resina", 480, true),
+        new(TipoSemMaquina, "Cortadora", 60, true),
     ];
 
     private static readonly EquipamentoResposta[] Maquinas =
     [
-        new(Fdm1, "Impressora FDM 1", TipoFdm, "Impressora FDM", true),
-        new(Fdm2, "Impressora FDM 2", TipoFdm, "Impressora FDM", true),
-        new(Resina, "Impressora de resina", TipoResina, "Impressora de resina", false),
-        new(Scanner, "Scanner 3D", TipoResina, "Impressora de resina", false),
+        new(Fdm1, "Impressora FDM 1", TipoFdm, "Impressora FDM", true, Dominio.Papel.Usuario, null),
+        new(Fdm2, "Impressora FDM 2", TipoFdm, "Impressora FDM", true, Dominio.Papel.Usuario, null),
+        new(Resina, "Impressora de resina", TipoResina, "Impressora de resina", false, Dominio.Papel.Usuario, null),
+        new(Scanner, "Scanner 3D", TipoResina, "Impressora de resina", false, Dominio.Papel.Usuario, null),
     ];
 
     private readonly List<Guid?> _escolhas = [];
@@ -88,9 +88,9 @@ public class EscolhaDeMaquinaTests : BunitContext
     {
         EquipamentoResposta[] maquinas =
         [
-            new(Resina, "Resina velha", TipoResina, "Impressora de resina", false),
-            new(Scanner, "Resina nova", TipoResina, "Impressora de resina", true),
-            new(Fdm1, "FDM", TipoFdm, "Impressora FDM", true),
+            new(Resina, "Resina velha", TipoResina, "Impressora de resina", false, Dominio.Papel.Usuario, null),
+            new(Scanner, "Resina nova", TipoResina, "Impressora de resina", true, Dominio.Papel.Usuario, null),
+            new(Fdm1, "FDM", TipoFdm, "Impressora FDM", true, Dominio.Papel.Usuario, null),
         ];
         var tela = Abrir(Fdm1, todas: false, maquinas);
 

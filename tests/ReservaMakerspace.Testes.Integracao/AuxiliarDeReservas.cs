@@ -18,23 +18,36 @@ public sealed class AuxiliarDeReservas(AuxiliarDeContas contas)
 {
     private ContaDeTeste? _equipe;
 
-    public async Task<TipoDeEquipamentoResposta> CriarTipoAsync(int minutosMaximos = 120)
+    public async Task<TipoDeEquipamentoResposta> CriarTipoAsync(int minutosMaximos = 120, bool exigeTreinamento = true)
     {
         using var coordenacao = await ClienteDaCoordenacaoAsync();
         var resposta = await coordenacao.PostAsJsonAsync(
             "/tipos-de-equipamento",
-            new { nome = $"Tipo {Guid.NewGuid():N}", duracaoMaximaPessoalMinutos = minutosMaximos },
+            new { nome = $"Tipo {Guid.NewGuid():N}", duracaoMaximaPessoalMinutos = minutosMaximos, exigeTreinamento },
             TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
         return await Json.LerAsync<TipoDeEquipamentoResposta>(resposta);
     }
 
-    public async Task<EquipamentoResposta> CriarMaquinaAsync(Guid tipoId, bool ativo = true, string prefixo = "Máquina")
+    /// <summary>A janela como vai no corpo do pedido: os dias como texto e os horários em "HH:mm" (plano do 1.12, decisão 8).</summary>
+    public static object Janela(string[] dias, string abreAs, string fechaAs) => new { dias, abreAs, fechaAs };
+
+    /// <summary>A janela de uma resposta, de volta para o corpo de um PUT.</summary>
+    public static object? Janela(JanelaResposta? janela) =>
+        janela is null
+            ? null
+            : Janela(
+                janela.Dias.Select(d => d.ToString()).ToArray(),
+                janela.AbreAs.ToString("HH:mm"),
+                janela.FechaAs.ToString("HH:mm"));
+
+    public async Task<EquipamentoResposta> CriarMaquinaAsync(
+        Guid tipoId, bool ativo = true, string prefixo = "Máquina", string papelMinimo = "Usuario", object? janela = null)
     {
         using var coordenacao = await ClienteDaCoordenacaoAsync();
         var resposta = await coordenacao.PostAsJsonAsync(
             "/equipamentos",
-            new { nome = $"{prefixo} {Guid.NewGuid():N}", tipoId, ativo },
+            new { nome = $"{prefixo} {Guid.NewGuid():N}", tipoId, ativo, papelMinimo, janela },
             TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
         return await Json.LerAsync<EquipamentoResposta>(resposta);

@@ -251,7 +251,7 @@ public class AgendaTests(FabricaDaApi fabrica)
         using var daCoordenacao = await _reservas.ClienteDaCoordenacaoAsync();
         var resposta = await daCoordenacao.PutAsJsonAsync(
             $"/equipamentos/{maquina.Id}",
-            new { nome = maquina.Nome, tipoId = maquina.TipoId, ativo = false },
+            new { nome = maquina.Nome, tipoId = maquina.TipoId, ativo = false, papelMinimo = "Usuario" },
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Conflict, resposta.StatusCode);

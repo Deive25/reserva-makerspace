@@ -3,12 +3,12 @@
 @using System.Text.Json
 @inject HttpClient Http
 
-<PageTitle>Máquinas · Reserva Makerspace</PageTitle>
+<PageTitle>Máquinas e itens · Reserva Makerspace</PageTitle>
 
 <div class="cabecalho-pagina">
     <div>
-        <h1>Máquinas</h1>
-        <p class="subtitulo">Os tipos definem o limite das reservas pessoais. Uma máquina inativa continua na agenda, mas não aceita reservas novas.</p>
+        <h1>Máquinas e itens</h1>
+        <p class="subtitulo">Os tipos definem o limite das reservas pessoais e se exigem treinamento (um item, como a estação de solda, dispensa). Uma máquina inativa continua na agenda, mas não aceita reservas novas.</p>
     </div>
     @if (_erro is null && _carregado)
     {
@@ -59,7 +59,7 @@ else
                 <li class="tipo cartao" @key="tipo.Id">
                     <div class="cabecalho">
                         <span class="tipo-nome">@tipo.Nome</span>
-                        <span class="duracao">Projeto pessoal: até @FormatadorEmPortugues.Duracao(tipo.DuracaoMaximaPessoalMinutos)</span>
+                        <span class="duracao">Projeto pessoal: até @FormatadorEmPortugues.Duracao(tipo.DuracaoMaximaPessoalMinutos)@(tipo.ExigeTreinamento ? "" : " · Sem treinamento")</span>
                         <button type="button" class="botao botao-secundario botao-leve" disabled="@_ocupado" aria-label="@("Alterar o tipo " + tipo.Nome)"
                                 @onclick="() => Abrir(new Aberto(true, tipo.Id))">Alterar</button>
                     </div>
@@ -79,6 +79,11 @@ else
                                     <button type="button" class="botao botao-secundario botao-leve" disabled="@_ocupado" aria-label="@("Alterar a máquina " + maquina.Nome)"
                                             @onclick="() => Abrir(new Aberto(false, maquina.Id))">Alterar</button>
                                 </div>
+
+                                @if (Regras(maquina) is { Length: > 0 } regras)
+                                {
+                                    <p class="regras">@regras</p>
+                                }
 
                                 @if (_aberto == new Aberto(false, maquina.Id))
                                 {
@@ -139,6 +144,14 @@ else
             _erro = "Não foi possível carregar as máquinas.";
         }
     }
+
+    /// <summary>A janela e o papel da máquina, só o que restringe: "seg–sex, 8h–18h · Equipe e Coordenação". Vazio, sem restrição.</summary>
+    private static string Regras(EquipamentoResposta maquina) =>
+        string.Join(" · ", new[]
+        {
+            maquina.Janela is { } j ? FormatadorEmPortugues.Janela(j.Dias, j.AbreAs, j.FechaAs) : null,
+            Papeis.RotuloDoMinimo(maquina.PapelMinimo),
+        }.OfType<string>());
 
     private void Abrir(Aberto formulario)
     {

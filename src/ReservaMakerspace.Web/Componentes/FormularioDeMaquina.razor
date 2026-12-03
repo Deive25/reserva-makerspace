@@ -41,6 +41,53 @@
         </div>
         @Erro("ativo")
 
+        <div class="campo">
+            <label for="maquina-papel">Quem pode reservar</label>
+            <select id="maquina-papel" @onchange="AoMudarPapel">
+                <option value="@Papel.Usuario" selected="@(_modelo.PapelMinimo == Papel.Usuario)">Todos</option>
+                <option value="@Papel.Equipe" selected="@(_modelo.PapelMinimo == Papel.Equipe)">Equipe e Coordenação</option>
+                <option value="@Papel.Coordenacao" selected="@(_modelo.PapelMinimo == Papel.Coordenacao)">Só Coordenação</option>
+            </select>
+            @Erro("papelMinimo")
+        </div>
+
+        <fieldset class="campo">
+            <legend>Disponibilidade</legend>
+            <div class="opcao">
+                <input id="maquina-sempre" type="checkbox" checked="@_modelo.SempreDisponivel" @onchange="AoMudarSempreDisponivel" />
+                <label for="maquina-sempre">Sempre disponível</label>
+            </div>
+            @if (!_modelo.SempreDisponivel)
+            {
+                <fieldset class="dias">
+                    <legend>Dias da semana</legend>
+                    @foreach (var dia in DiasDaSemana)
+                    {
+                        var marcado = _modelo.Dias.Contains(dia);
+                        <div class="opcao">
+                            <input id="@IdDoDia(dia)" type="checkbox" checked="@marcado" @onchange="e => AoMudarDia(dia, e.Value is true)" />
+                            <label for="@IdDoDia(dia)">@FormatadorEmPortugues.DiaDaSemana(dia)</label>
+                        </div>
+                    }
+                </fieldset>
+                @Erro("janela.dias")
+                <div class="par">
+                    <div>
+                        <label for="maquina-abre">Abre às</label>
+                        <input id="maquina-abre" type="time" value="@_modelo.AbreAs" @onchange="e => _modelo.AbreAs = e.Value?.ToString()" />
+                        @Erro("janela.abreAs")
+                    </div>
+                    <div>
+                        <label for="maquina-fecha">Fecha às</label>
+                        <input id="maquina-fecha" type="time" value="@_modelo.FechaAs" @onchange="e => _modelo.FechaAs = e.Value?.ToString()" />
+                        @Erro("janela.fechaAs")
+                    </div>
+                </div>
+            }
+        </fieldset>
+
+        <p class="aviso">A janela e o papel novos não mudam as reservas já feitas.</p>
+
         @foreach (var erro in ErrosSemCampo())
         {
             <p class="validation-message" role="alert">@erro</p>
@@ -98,9 +145,26 @@
 
         /// <summary>Uma máquina nova começa ativa, mas pode nascer inativa.</summary>
         public bool Ativo { get; set; } = true;
+
+        /// <summary>Quem reserva a máquina: o menor papel (Usuario = todos).</summary>
+        public Papel PapelMinimo { get; set; } = Papel.Usuario;
+
+        /// <summary>Marcada, a máquina aceita reserva a qualquer hora (o corpo manda <c>janela: null</c>); desmarcada, vale a janela abaixo.</summary>
+        public bool SempreDisponivel { get; set; } = true;
+
+        public HashSet<DayOfWeek> Dias { get; } = [];
+
+        /// <summary>O horário como o campo de hora o entrega ("08:00"); em branco, vazio. A API é quem recusa o que falta.</summary>
+        public string? AbreAs { get; set; }
+
+        public string? FechaAs { get; set; }
     }
 
-    private static readonly string[] CamposDoFormulario = ["nome", "tipoId", "ativo"];
+    private static readonly string[] CamposDoFormulario = ["nome", "tipoId", "ativo", "papelMinimo", "janela.dias", "janela.abreAs", "janela.fechaAs"];
+
+    /// <summary>A segunda primeiro, como no calendário brasileiro (o <see cref="DayOfWeek"/> do .NET começa no domingo).</summary>
+    private static readonly DayOfWeek[] DiasDaSemana =
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
 
     private readonly ModeloDaMaquina _modelo = new();
     private ProblemaDaApi? _problema;
@@ -127,6 +191,14 @@
             _modelo.Nome = atual.Nome;
             _modelo.TipoId = atual.TipoId;
             _modelo.Ativo = atual.Ativo;
+            _modelo.PapelMinimo = atual.PapelMinimo;
+            if (atual.Janela is { } janela)
+            {
+                _modelo.SempreDisponivel = false;
+                _modelo.Dias.UnionWith(janela.Dias);
+                _modelo.AbreAs = ComoTexto(janela.AbreAs);
+                _modelo.FechaAs = ComoTexto(janela.FechaAs);
+            }
         }
     }
 
@@ -145,25 +217,65 @@
 
     private void AoMudarAtivo(ChangeEventArgs evento) => _modelo.Ativo = evento.Value is true;
 
+    private void AoMudarPapel(ChangeEventArgs evento) =>
+        _modelo.PapelMinimo = Enum.TryParse<Papel>(evento.Value?.ToString(), out var papel) ? papel : Papel.Usuario;
+
+    private void AoMudarSempreDisponivel(ChangeEventArgs evento) => _modelo.SempreDisponivel = evento.Value is true;
+
+    private void AoMudarDia(DayOfWeek dia, bool marcado)
+    {
+        if (marcado)
+        {
+            _modelo.Dias.Add(dia);
+        }
+        else
+        {
+            _modelo.Dias.Remove(dia);
+        }
+    }
+
+    /// <summary>
+    /// A janela do corpo: os dias marcados (segunda primeiro) e os horários, que o campo de hora já entrega como "HH:mm".
+    /// Não valida nada aqui: dias vazios ou horário em branco voltam da API como um 400 no campo certo.
+    /// </summary>
+    private PedidoDeJanela MontarJanela() => new()
+    {
+        Dias = [.. DiasDaSemana.Where(_modelo.Dias.Contains)],
+        AbreAs = ParaHorario(_modelo.AbreAs),
+        FechaAs = ParaHorario(_modelo.FechaAs),
+    };
+
+    /// <summary>"08:00": o que o campo de hora mostra e o contrato escreve (<see cref="ConversorDeHorario.Formato"/>).</summary>
+    private static string ComoTexto(TimeOnly horario) =>
+        horario.ToString(ConversorDeHorario.Formato, System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// O texto do campo de hora de volta a horário. O campo (e o evento change do Blazor) entrega "08:00" ou "08:00:00", com os
+    /// segundos zerados, e os dois viram o mesmo horário; o corpo sai sempre "HH:mm" (<see cref="ConversorDeHorario"/>).
+    /// Em branco, ou com segundos, é <c>null</c>, e o 400 da API avisa o campo.
+    /// </summary>
+    private static TimeOnly? ParaHorario(string? texto) =>
+        TimeOnly.TryParseExact(texto, ["HH:mm", "HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var horario)
+        && horario.Second == 0
+            ? horario
+            : null;
+
+    private static string IdDoDia(DayOfWeek dia) => "maquina-dia-" + dia.ToString().ToLowerInvariant();
+
     private RenderFragment? Erro(string campo) => builder =>
     {
-        if (_problema is { Status: HttpStatusCode.BadRequest } p && p.Erros.TryGetValue(campo, out var mensagens))
+        // O 400 chega com a chave "janela.abreAs" ou, quando o JSON recusa o valor, "$.janela.abreAs" (e "$.janela.dias[0]").
+        foreach (var mensagem in _problema?.ErrosDoCampo(campo) ?? [])
         {
-            foreach (var mensagem in mensagens)
-            {
-                builder.OpenElement(0, "p");
-                builder.AddAttribute(1, "class", "validation-message");
-                builder.AddContent(2, mensagem);
-                builder.CloseElement();
-            }
+            builder.OpenElement(0, "p");
+            builder.AddAttribute(1, "class", "validation-message");
+            builder.AddContent(2, mensagem);
+            builder.CloseElement();
         }
     };
 
     /// <summary>Os erros do 400 de um campo que o formulário não mostra.</summary>
-    private IEnumerable<string> ErrosSemCampo() =>
-        _problema is { Status: HttpStatusCode.BadRequest } p
-            ? p.Erros.Where(e => !CamposDoFormulario.Contains(e.Key, StringComparer.OrdinalIgnoreCase)).SelectMany(e => e.Value)
-            : [];
+    private IEnumerable<string> ErrosSemCampo() => _problema?.ErrosForaDe(CamposDoFormulario) ?? [];
 
     private async Task EnviarAsync()
     {
@@ -179,7 +291,14 @@
         try
         {
             var nome = _modelo.Nome.Trim();
-            var corpo = new PedidoDeEquipamento { Nome = nome, TipoId = _modelo.TipoId, Ativo = _modelo.Ativo };
+            var corpo = new PedidoDeEquipamento
+            {
+                Nome = nome,
+                TipoId = _modelo.TipoId,
+                Ativo = _modelo.Ativo,
+                PapelMinimo = _modelo.PapelMinimo,
+                Janela = _modelo.SempreDisponivel ? null : MontarJanela(),
+            };
             using var resposta = Maquina is { } atual
                 ? await Http.PutAsJsonAsync($"equipamentos/{atual.Id}", corpo, OpcoesDeJson.Padrao)
                 : await Http.PostAsJsonAsync("equipamentos", corpo, OpcoesDeJson.Padrao);

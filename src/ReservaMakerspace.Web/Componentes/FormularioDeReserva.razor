@@ -9,12 +9,26 @@
     {
         <p class="alerta-aviso" role="status">A @Maquina.Nome está inativa e não aceita reservas novas.</p>
     }
+    else if (Vedada)
+    {
+        @* A agenda da máquina continua visível; só o formulário sai, como na máquina inativa (plano do 1.12, decisão 10).
+           O nome da máquina já está logo acima, por isso "esta máquina"; o texto ensina o caminho: pedir a um bolsista. *@
+        <p class="alerta-aviso" role="status">
+            @(Maquina.PapelMinimo == Papel.Coordenacao
+                ? "Só a Coordenação reserva esta máquina."
+                : "Só a Equipe e a Coordenação reservam esta máquina. Peça a um bolsista.")
+        </p>
+    }
     else
     {
         <EditForm Model="_modelo" OnValidSubmit="EnviarFormularioAsync" novalidate>
             <DataAnnotationsValidator />
 
             <p class="maquina-escolhida">@Maquina.Nome</p>
+            @if (LinhaDeRegras() is { Length: > 0 } regras)
+            {
+                <p class="regras-da-maquina">@regras</p>
+            }
 
             <div class="campo">
                 <label for="inicio">Início</label>
@@ -163,8 +177,36 @@
     /// <summary>A máquina da agenda aberta: o pedido sai com o id dela.</summary>
     [Parameter, EditorRequired] public EquipamentoResposta Maquina { get; set; } = default!;
 
+    /// <summary>O tipo da máquina, para a linha "Sem treinamento". Sem ele (o catálogo não trouxe), a linha omite essa parte.</summary>
+    [Parameter] public TipoDeEquipamentoResposta? Tipo { get; set; }
+
     /// <summary>A Equipe e a Coordenação escolhem a finalidade; o Usuário reserva sempre projeto pessoal.</summary>
     [Parameter] public bool EhEquipe { get; set; }
+
+    /// <summary>Só a Coordenação alcança uma máquina "Só Coordenação" (a Equipe sozinha não).</summary>
+    [Parameter] public bool EhCoordenacao { get; set; }
+
+    /// <summary>
+    /// O papel da pessoa não alcança o papel mínimo da máquina: a API responderia 403, então a tela troca o formulário por um aviso.
+    /// Os papéis são cumulativos, e por isso basta comparar com o menor papel que serve.
+    /// </summary>
+    private bool Vedada => Maquina.PapelMinimo switch
+    {
+        Papel.Equipe => !EhEquipe,
+        Papel.Coordenacao => !EhCoordenacao,
+        _ => false,
+    };
+
+    /// <summary>
+    /// "Disponível seg–sex, 8h–18h · Equipe e Coordenação · Sem treinamento", só com as partes que se aplicam: sem janela, sem
+    /// restrição de papel e com treinamento, não há linha nenhuma.
+    /// </summary>
+    private string LinhaDeRegras() => string.Join(" · ", new[]
+    {
+        Maquina.Janela is { } j ? "Disponível " + FormatadorEmPortugues.Janela(j.Dias, j.AbreAs, j.FechaAs) : null,
+        Papeis.RotuloDoMinimo(Maquina.PapelMinimo),
+        Tipo is { ExigeTreinamento: false } ? "Sem treinamento" : null,
+    }.OfType<string>());
 
     /// <summary>A reserva foi criada (nesta máquina ou numa máquina livre sugerida).</summary>
     [Parameter] public EventCallback<ReservaResposta> AoReservar { get; set; }

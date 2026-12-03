@@ -53,3 +53,24 @@ legend {
 .botao {
     margin-right: 0.4rem;
 }
+
+.opcao {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+}
+
+.opcao input {
+    width: auto;
+    margin: 0;
+}
+
+.opcao label {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 400;
+    color: var(--texto);
+    text-transform: none;
+    letter-spacing: 0;
+}

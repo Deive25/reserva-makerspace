@@ -57,3 +57,47 @@
 .botao {
     margin-right: 0.4rem;
 }
+
+fieldset.campo {
+    border: 0;
+    margin-left: 0;
+    margin-right: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+legend {
+    padding: 0;
+    margin-bottom: 0.2rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--texto);
+}
+
+/* Os sete dias em linha, quebrando no celular; cada caixa com o rótulo ao lado, como as outras opções. */
+fieldset.dias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    border: 0;
+    margin: 0.2rem 0 0.4rem;
+    padding: 0;
+    min-width: 0;
+}
+
+fieldset.dias legend {
+    flex: 0 0 100%;
+    font-weight: 400;
+    color: var(--texto2);
+}
+
+.par {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.par > div {
+    flex: 1 1 7rem;
+    min-width: 0;
+}
