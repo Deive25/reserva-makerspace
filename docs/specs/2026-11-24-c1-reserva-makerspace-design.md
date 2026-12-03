@@ -42,8 +42,8 @@ As regras das §3 e §4 foram propostas na conversa e o Arthur não as contestou
 
 ## 4. Domínio e regras
 ### 4.1 Conceitos
-- **Tipo de equipamento** (ex.: Cortadora a laser): nome único e **duração máxima da reserva pessoal** (ex.: 2 h na cortadora, 12 h na FDM), configurada pela Coordenação. O treinamento vale para o tipo.
-- **Equipamento:** cada máquina física, com nome único ("Impressora FDM 2"), tipo e `ativo`. Máquina inativa não aceita reserva nova (a de resina e o scanner que "às vezes" estão disponíveis). Desativar não apaga o histórico.
+- **Tipo de equipamento** (ex.: Cortadora a laser): nome único e **duração máxima da reserva pessoal** (ex.: 2 h na cortadora, 12 h na FDM), configurada pela Coordenação. O treinamento vale para o tipo. Desde o 1.12, o tipo também tem **exige treinamento** (verdadeiro por padrão): um tipo que não exige serve aos itens, como uma estação de solda, que se reservam por horário sem treinamento.
+- **Equipamento:** cada máquina física (ou item), com nome único ("Impressora FDM 2"), tipo e `ativo`. Máquina inativa não aceita reserva nova (a de resina e o scanner que "às vezes" estão disponíveis). Desativar não apaga o histórico. Desde o 1.12, cada uma tem também um **papel mínimo** de quem reserva (Usuário, o padrão; Equipe, que inclui a Coordenação; ou Coordenação) e uma **janela de disponibilidade** opcional: dias da semana e um horário de abrir e de fechar, o mesmo em todos os dias marcados, no horário de São Paulo. Sem janela, a máquina aceita reserva 24 h. A janela não atravessa a meia-noite.
 - **Treinamento:** pessoa × tipo, data em que foi feito, validade de **12 meses** e quem registrou. Pode ser revogado. Renovar é registrar um novo, e o histórico fica.
 - **Reserva:** máquina, intervalo `[início, fim)`, **operador** (quem cria a reserva é quem opera), finalidade (`ProjetoPessoal` ou `DemandaDoParque`), `solicitante` (texto, só na demanda do parque, quando um aluno pediu ao bolsista), descrição opcional e situação (`Ativa`, `CanceladaPeloDono`, `CanceladaPelaEquipe`, `CanceladaPorManutencao`), com motivo, data e autor do cancelamento.
 - **Manutenção:** máquina, intervalo, motivo e quem registrou.
@@ -51,20 +51,24 @@ As regras das §3 e §4 foram propostas na conversa e o Arthur não as contestou
 Os horários trafegam e são gravados em UTC (`DateTimeOffset`, `timestamptz`). O Blazor mostra no fuso `America/Sao_Paulo`. Os intervalos são semiabertos: uma reserva que acaba às 10:00 não conflita com outra que começa às 10:00.
 
 ### 4.2 Criar uma reserva
+A numeração abaixo é a da spec original, e a ordem em que a API confere é: a regra 7, o papel mínimo da máquina (403 nos dois), as regras 1 e 2, a **janela de disponibilidade** (422), a regra 3, as regras 5 e 6 e, por último, a agenda (regra 4, 409).
+
 1. `início < fim` e `início ≥ agora`.
 2. A máquina existe e está ativa.
-3. O operador tem treinamento válido e não revogado no tipo da máquina **até o fim da reserva**, e não só no dia em que reserva.
+3. O operador tem treinamento válido e não revogado no tipo da máquina **até o fim da reserva**, e não só no dia em que reserva. Só vale quando o tipo exige treinamento (1.12).
 4. Não há outra reserva ativa nem manutenção na máquina no intervalo.
 5. **Projeto pessoal:** duração ≤ a máxima do tipo; início em até 7 dias; no máximo 2 reservas pessoais ativas e futuras (fim > agora) por pessoa.
 6. **Demanda do parque:** só Equipe ou Coordenação; início em até 30 dias; sem duração máxima.
 7. O papel Usuário só cria projeto pessoal.
+8. **Papel mínimo (1.12):** o papel de quem reserva precisa alcançar o papel mínimo da máquina, nas duas finalidades. Senão, 403 (depois da regra 7).
+9. **Janela (1.12):** se a máquina tem janela, a reserva cabe **inteira** nela: início e fim no mesmo dia, num dia marcado, com `abre ≤ início` e `fim ≤ fecha`, no horário de São Paulo. Vale para todos e para as duas finalidades. Senão, 422, com a janela na mensagem ("Estação de solda 1 só aceita reservas seg–sex, das 8h às 18h.").
 
 O dono cancela a própria reserva ativa enquanto ela não começou (`CanceladaPeloDono`).
 
 ### 4.3 Desmarcação para uma demanda do parque
 Ao criar uma demanda do parque que conflita **só** com reservas pessoais, a Equipe pode mandar um `motivoDesmarcacao`. Na mesma transação, o sistema cancela as pessoais (`CanceladaPelaEquipe`, com o motivo) e cria a demanda. Travas:
 - toda reserva pessoal desmarcada precisa começar daqui a **mais de 24 h**;
-- se houver **outra máquina ativa do mesmo tipo livre** no intervalo inteiro, a desmarcação é recusada e a resposta sugere essa máquina;
+- se houver **outra máquina ativa do mesmo tipo livre** no intervalo inteiro, a desmarcação é recusada e a resposta sugere essa máquina. Só conta a máquina que aceitaria a reserva: dentro da janela e com papel mínimo que o papel de quem pede alcança (1.12);
 - uma demanda do parque nunca desmarca outra, e manutenção não se desmarca;
 - o motivo é obrigatório. Sem ele, o conflito volta como 409 com a lista das reservas em conflito, para a tela perguntar.
 
@@ -89,7 +93,7 @@ O cadastro público cria um Usuário. A primeira Coordenação nasce de variáve
 ### 4.6 Efeitos sobre reservas que já existem (decisões de implementação)
 - **Revogar um treinamento** cancela as reservas futuras dessa pessoa nas máquinas daquele tipo (`CanceladaPelaEquipe`, motivo "Treinamento revogado"). Sem isso, alguém sem treinamento ainda operaria a máquina.
 - **Desativar uma máquina** com reservas ativas e futuras é recusado (409 com a lista). Para tirá-la de uso na hora, registra-se uma manutenção.
-- Mudar a duração máxima de um tipo ou o papel de uma pessoa não mexe nas reservas já feitas.
+- Mudar a duração máxima de um tipo, o papel de uma pessoa, a janela ou o papel mínimo de uma máquina ou o "exige treinamento" de um tipo não mexe nas reservas já feitas.
 
 ## 5. API
 **Erros:** ProblemDetails (RFC 9457) com títulos em português, nas regras abaixo:
@@ -106,9 +110,9 @@ O cadastro público cria um Usuário. A primeira Coordenação nasce de variáve
 - `GET /saude` (público; 200 ou 503 conforme o banco) e `GET /saude/vivo` (público, sem consultar o banco, desde o 1.11);
 - `POST /auth/cadastro`, `POST /auth/login`, `GET /me`, e `POST /auth/demo`, que só existe no modo demonstração (1.11, ADR 0013); login, cadastro e demonstração têm um limite de tentativas por IP (429);
 - `GET /usuarios` (Equipe, desde o 1.9) e `PUT /usuarios/{id}/papel` (Coordenação);
-- `GET /tipos-de-equipamento` e `GET /equipamentos` (autenticado), com `POST` e `PUT` só para a Coordenação;
+- `GET /tipos-de-equipamento` e `GET /equipamentos` (autenticado), com `POST` e `PUT` só para a Coordenação. Desde o 1.12, o tipo traz `exigeTreinamento`, e a máquina traz `papelMinimo` e `janela` (`{ "dias": ["Monday"], "abreAs": "08:00", "fechaAs": "17:00" }`, ou `null`); o PUT continua substituindo o recurso inteiro, e a janela inválida (dias vazios ou repetidos, abrir não antes de fechar) é 400;
 - `GET /equipamentos/{id}/agenda?de=&ate=` (reservas ativas e manutenções, janela de até 31 dias; nomes dos operadores só para a Equipe);
-- `GET /disponibilidade?tipoId=&inicio=&fim=` (máquinas do tipo livres no intervalo);
+- `GET /disponibilidade?tipoId=&inicio=&fim=` (máquinas do tipo livres no intervalo; desde o 1.12, só as que aceitariam a reserva de quem pergunta: dentro da janela e no papel mínimo);
 - `POST /treinamentos`, `POST /treinamentos/{id}/revogacao` e `GET /treinamentos?usuarioId=` (Equipe), além de `GET /me/treinamentos`;
 - `POST /reservas` (as duas finalidades, com `motivoDesmarcacao` opcional), `GET /me/reservas`, `POST /reservas/{id}/cancelamento` (dono) e `GET /reservas` (Equipe);
 - `POST /equipamentos/{id}/manutencoes`, `POST /manutencoes/{id}/encerramento` e `GET /equipamentos/{id}/manutencoes`.
@@ -124,7 +128,7 @@ O cadastro público cria um Usuário. A primeira Coordenação nasce de variáve
 ## 6. Dados
 - Migrations do EF Core, aplicadas na subida da API (uma instância só; o trade-off fica registrado em ADR).
 - A extensão `btree_gist`, mais a restrição `EXCLUDE USING gist (equipamento_id WITH =, tstzrange(inicio, fim, '[)') WITH &&) WHERE (situacao = 'Ativa')` na tabela de reservas. A violação vira 409.
-- Dados de exemplo inspirados no Itec Park: cortadora a laser, 3 impressoras FDM, uma de resina e um scanner 3D, mais pessoas de exemplo nos três papéis, só no ambiente de desenvolvimento e no Compose. Desde o 1.11, também na demonstração pública: lá, o modo demonstração redefine o banco a cada subida e cria as pessoas sem senha (ADR 0013).
+- Dados de exemplo inspirados no Itec Park: cortadora a laser, 3 impressoras FDM, uma de resina e um scanner 3D, mais um tipo sem treinamento ("Estação de solda", 4 h, com "Estação de solda 1" e "2", seg–sex, 8h–18h), a cortadora só para a Equipe e a Coordenação e pessoas de exemplo nos três papéis, só no ambiente de desenvolvimento e no Compose. Desde o 1.11, também na demonstração pública: lá, o modo demonstração redefine o banco a cada subida e cria as pessoas sem senha (ADR 0013).
 
 ## 7. Testes e entrega
 - **Unidade** (`Testes.Unidade`, sem Docker): cada regra das §4.2 a §4.4, com o relógio controlado (`TimeProvider` e `FakeTimeProvider`).
@@ -138,7 +142,7 @@ O cadastro público cria um Usuário. A primeira Coordenação nasce de variáve
 - e-mail e notificações;
 - fila de pedidos com aprovação;
 - cobrança por hora e controle de material (filamento, resina, chapas);
-- horário de funcionamento do parque (impressões atravessam a noite);
+- horário de funcionamento do parque **para todo o parque** e horário diferente por dia, mais de uma janela por dia e calendário de datas. Desde o 1.12 existe uma janela opcional por máquina (dias da semana e um horário), que não atravessa a meia-noite, e a máquina sem janela continua 24 h (as impressões que atravessam a noite);
 - reservas recorrentes;
 - encerrar antes do fim uma reserva em andamento (a impressão que acabou cedo);
 - refresh token e login social;
@@ -160,8 +164,9 @@ O cadastro público cria um Usuário. A primeira Coordenação nasce de variáve
 | 1.9 | Blazor, parte 2: telas da Equipe e da Coordenação | Fluxos conferidos no navegador |
 | 1.10 ⚑ | Visual: a direção "Bancada" mais ousada (cabeçalho do tapete, fonte IBM Plex no próprio Web, telas organizadas) e um painel inicial por papel, sem mudar a API | Direção aprovada pelo Arthur; testes bUnit do painel; telas conferidas no navegador no desktop e a 375 px, nos 3 papéis |
 | 1.11 ⚑ | Deploy gratuito (Render + Neon + Cloudflare Pages, limites conferidos antes) com contas de demonstração por papel; README final | Link público funcionando nos 3 papéis |
+| 1.12 | Máquinas e itens: o tipo ganha "exige treinamento"; a máquina ganha papel mínimo e janela de disponibilidade (dias da semana e um horário); a disponibilidade, os 409 e a trava 2 da desmarcação respeitam os dois; telas de cadastro e aviso no formulário de reserva | Papel mínimo (403) e janela (422, com as bordas e o fuso de São Paulo) testados no domínio e na API; item sem treinamento reserva; mudar a janela não mexe nas reservas feitas; fluxo conferido no navegador nos 3 papéis |
 
-O 1.10 (visual) entrou no roteiro em 2026-11-30, a pedido do Arthur, antes do deploy, para a demonstração pública já sair com o visual novo; o deploy passou de 1.10 a 1.11.
+O 1.10 (visual) entrou no roteiro em 2026-11-30, a pedido do Arthur, antes do deploy, para a demonstração pública já sair com o visual novo; o deploy passou de 1.10 a 1.11. O 1.12 (máquinas e itens) entrou no roteiro em 2026-12-02, a pedido do Arthur, depois do deploy.
 
 ## 10. Deixado para quem implementa
 - Nomes de classes, pastas internas e a forma dos DTOs, desde que sigam as rotas e os códigos da §5.
